@@ -1,8 +1,17 @@
 'use client';
 
-import type { ItemEventName } from '@rafiandria23/h3-zoom-test-api-client';
+import {
+  ITEM_EVENT_NAMES,
+  nextConnectionStatus,
+  type SseStatus,
+} from './item-events-protocol';
 
-export type SseStatus = 'connecting' | 'live' | 'reconnecting' | 'stale';
+export {
+  ITEM_EVENT_NAMES,
+  nextConnectionStatus,
+  RECONNECT_ATTEMPTS_BEFORE_STALE,
+  type SseStatus,
+} from './item-events-protocol';
 
 // Raw SSE frame, forwarded verbatim from the stream (worker or direct) to the
 // hook, which does the parsing.
@@ -20,34 +29,12 @@ export interface ItemEventsTransport {
   close: () => void;
 }
 
-// Event names the stream delivers as discrete events (each needs its own
-// listener). Typed against the shared contract, kept as literals so this
-// module carries no runtime dependency on the api-client barrel — it is also
-// bundled into the worker.
-export const ITEM_EVENT_NAMES: readonly ItemEventName[] = [
-  'item_submitted',
-  'item_processed',
-];
-
-// Consecutive failed connection attempts before the stream is treated as down
-// and polling takes over. The stream keeps retrying underneath.
-export const RECONNECT_ATTEMPTS_BEFORE_STALE = 4;
-
 // How long to wait for the shared worker's first message before assuming its
 // script never loaded — some bundlers (e.g. Turbopack in dev) don't emit a
 // fetchable module-worker chunk, which surfaces as "Failed to fetch a worker
 // script" and an `error` event rather than a constructor throw. Either signal
 // swaps us to a per-tab EventSource.
 export const SHARED_WORKER_PROBE_MS = 3000;
-
-export function nextConnectionStatus(
-  failures: number,
-  closed: boolean,
-): SseStatus {
-  return closed || failures >= RECONNECT_ATTEMPTS_BEFORE_STALE
-    ? 'stale'
-    : 'reconnecting';
-}
 
 /**
  * Opens a stream of item events, shared across same-origin tabs by a

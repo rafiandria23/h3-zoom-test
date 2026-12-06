@@ -8,7 +8,7 @@ import {
   ITEM_EVENT_NAMES,
   nextConnectionStatus,
   type SseStatus,
-} from './item-events-transport';
+} from './item-events-protocol';
 
 type InboundMessage =
   { kind: 'subscribe'; url: string } | { kind: 'unsubscribe' };

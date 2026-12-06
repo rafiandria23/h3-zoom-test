@@ -5,6 +5,54 @@ import { ItemsProcessor } from './item.processor';
 import type { ItemService } from './item.service';
 
 describe('ItemsProcessor', () => {
+  describe('process on failure', () => {
+    const attempt = (attemptsMade: number) =>
+      ({
+        data: { itemId: 'item-1' },
+        opts: { attempts: 3 },
+        attemptsMade,
+      }) as Job<{ itemId: string }>;
+
+    function build(recordFailure = jest.fn().mockResolvedValue(undefined)) {
+      const processItem = jest.fn().mockRejectedValue(new Error('db down'));
+      const processor = new ItemsProcessor({
+        processItem,
+        recordFailure,
+      } as unknown as ItemService);
+      return { processor, recordFailure };
+    }
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it('records nothing while retries remain', async () => {
+      const { processor, recordFailure } = build();
+
+      await expect(processor.process(attempt(1))).rejects.toThrow('db down');
+      expect(recordFailure).not.toHaveBeenCalled();
+    });
+
+    it('records the failure on the last attempt, then still fails the job', async () => {
+      const { processor, recordFailure } = build();
+
+      await expect(processor.process(attempt(2))).rejects.toThrow('db down');
+      expect(recordFailure).toHaveBeenCalledWith('item-1');
+    });
+
+    it('keeps the original error when recording the failure fails too', async () => {
+      const error = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+      const recordErr = new Error('db still down');
+      const { processor } = build(jest.fn().mockRejectedValue(recordErr));
+
+      await expect(processor.process(attempt(2))).rejects.toThrow('db down');
+      expect(error).toHaveBeenCalledWith(
+        'Could not record the failure of item item-1',
+        recordErr,
+      );
+    });
+  });
+
   it('processes the item named by the job payload', async () => {
     const processItem = jest.fn().mockResolvedValue(undefined);
     const processor = new ItemsProcessor({
@@ -25,9 +73,11 @@ describe('ItemsProcessor', () => {
     } as unknown as ItemService);
 
     await expect(
-      processor.process({ data: { itemId: 'missing' } } as Job<{
-        itemId: string;
-      }>),
+      processor.process({
+        data: { itemId: 'missing' },
+        opts: { attempts: 3 },
+        attemptsMade: 0,
+      } as Job<{ itemId: string }>),
     ).rejects.toThrow('not found');
   });
 

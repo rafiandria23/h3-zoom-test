@@ -13,7 +13,23 @@ export class ItemsProcessor extends WorkerHost {
   }
 
   override async process(job: Job<{ itemId: string }>) {
-    return this.itemService.processItem(job.data.itemId);
+    try {
+      return await this.itemService.processItem(job.data.itemId);
+    } catch (err) {
+      // On the last attempt, record the failure before BullMQ marks the job
+      // failed, so the SSE drain its "failed" tick triggers finds the row.
+      if (job.attemptsMade + 1 >= (job.opts.attempts ?? 1)) {
+        await this.itemService
+          .recordFailure(job.data.itemId)
+          .catch((recordErr: unknown) =>
+            this.logger.error(
+              `Could not record the failure of item ${job.data.itemId}`,
+              recordErr,
+            ),
+          );
+      }
+      throw err;
+    }
   }
 
   /**

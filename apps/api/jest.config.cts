@@ -17,6 +17,9 @@ module.exports = {
   },
   moduleFileExtensions: ['ts', 'js', 'html'],
   coverageDirectory: 'test-output/jest/coverage',
+  // V8 counts the source's own branches; babel-istanbul also counts the
+  // decorator-metadata ternaries SWC emits, which no test can reach.
+  coverageProvider: 'v8',
   // Mirrors sonar-project.properties so Jest and SonarCloud share one denominator.
   collectCoverageFrom: [
     'src/**/*.ts',
@@ -28,6 +31,6 @@ module.exports = {
   ],
   // Floor at the current baseline (rounded down): raise it whenever coverage grows.
   coverageThreshold: {
-    global: { statements: 97, branches: 71, functions: 94, lines: 98 },
+    global: { statements: 99, branches: 96, functions: 97, lines: 99 },
   },
 };

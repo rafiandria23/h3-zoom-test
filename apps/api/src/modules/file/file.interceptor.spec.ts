@@ -1,11 +1,13 @@
 import { Readable } from 'node:stream';
 
+import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
 import { firstValueFrom, of, throwError } from 'rxjs';
 
 import { FileService, type StoredFile } from './file.service';
 import {
   MultipartInterceptor,
   type MultipartRequest,
+  StoredFileDescriptor,
 } from './file.interceptor';
 
 type Part =
@@ -142,6 +144,22 @@ describe('MultipartInterceptor', () => {
     expect(remove).toHaveBeenCalledWith(stored.file_ref);
   });
 
+  it('rethrows a parse failure before any file was stored, deleting nothing', async () => {
+    const { interceptor, remove } = buildInterceptor();
+    const request = {
+      headers: { 'content-type': 'multipart/form-data; boundary=x' },
+      parts: async function* () {
+        yield { type: 'field', fieldname: 'label', value: 'L' };
+        throw new Error('malformed multipart');
+      },
+    } as unknown as Partial<MultipartRequest>;
+
+    await expect(
+      interceptor.intercept(buildContext(request), next),
+    ).rejects.toThrow('malformed multipart');
+    expect(remove).not.toHaveBeenCalled();
+  });
+
   it('keeps the upload when the request succeeds', async () => {
     const { interceptor, remove } = buildInterceptor();
 
@@ -196,5 +214,30 @@ describe('MultipartInterceptor', () => {
       interceptor.intercept(buildContext(request), next),
     ).rejects.toThrow('connection reset');
     expect(remove).toHaveBeenCalledWith(stored.file_ref);
+  });
+});
+
+describe('StoredFileDescriptor', () => {
+  // Nest keeps a param decorator's factory in route-args metadata.
+  class Probe {
+    handler(@StoredFileDescriptor() _file: unknown) {
+      return _file;
+    }
+  }
+  const metadata = Reflect.getMetadata(ROUTE_ARGS_METADATA, Probe, 'handler');
+  const factory = (
+    Object.values(metadata)[0] as {
+      factory: (data: unknown, ctx: unknown) => unknown;
+    }
+  ).factory;
+
+  it('returns the descriptor the interceptor stored', () => {
+    expect(factory(undefined, buildContext({ storedFile: stored }))).toBe(
+      stored,
+    );
+  });
+
+  it('returns an empty descriptor for a JSON submission', () => {
+    expect(factory(undefined, buildContext({}))).toEqual({});
   });
 });

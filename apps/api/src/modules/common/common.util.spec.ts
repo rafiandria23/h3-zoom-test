@@ -41,6 +41,14 @@ describe('resolveEnvFilePaths', () => {
       true,
     );
   });
+
+  it('falls back to the cwd when no workspace root is found', () => {
+    const fsRoot = path.parse(__dirname).root;
+
+    expect(resolveEnvFilePaths(fsRoot, 'production')[0]).toBe(
+      path.join(fsRoot, '.env.production.local'),
+    );
+  });
 });
 
 describe('validateEnv', () => {

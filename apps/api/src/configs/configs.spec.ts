@@ -18,6 +18,7 @@ const ENV_KEYS = [
   'REDIS_USER',
   'REDIS_PASSWORD',
   'REDIS_DB_INDEX',
+  'REDIS_TLS',
 ];
 
 const saved = { ...process.env };
@@ -100,6 +101,7 @@ describe('redisConfig', () => {
       user: 'rafiandria23',
       password: 'rafiandria23',
       dbIndex: 0,
+      tls: false,
     });
   });
 
@@ -133,6 +135,14 @@ describe('redisConnectionOptions', () => {
       username: 'rafiandria23',
       password: 'rafiandria23',
     });
+  });
+
+  it('connects over TLS only when REDIS_TLS is "true"', () => {
+    expect(redisConnectionOptions(configOf(redisConfig())).tls).toBeUndefined();
+
+    process.env.REDIS_TLS = 'true';
+
+    expect(redisConnectionOptions(configOf(redisConfig())).tls).toEqual({});
   });
 
   it('sends no AUTH when the user and password are empty', () => {

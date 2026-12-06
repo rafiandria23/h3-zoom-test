@@ -9,7 +9,15 @@ import {
   getSchemaPath,
 } from '@nestjs/swagger';
 import { Type as TransformType } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import {
+  IsEnum,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 
 import {
   LogLevel,
@@ -234,4 +242,8 @@ export class EnvironmentVariables {
   @IsInt()
   @Min(0)
   REDIS_DB_INDEX?: number;
+
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  REDIS_TLS?: 'true' | 'false';
 }

@@ -21,12 +21,16 @@ export const redisConfig = registerAs('redis', () => {
     throw new TypeError('Invalid REDIS_DB_INDEX');
   }
 
+  // ElastiCache with encryption in transit (always on for Serverless) needs it.
+  const tls = _.get(process, 'env.REDIS_TLS', 'false') === 'true';
+
   return {
     host,
     port,
     user,
     password,
     dbIndex,
+    tls,
   };
 });
 
@@ -42,5 +46,6 @@ export function redisConnectionOptions(config: ConfigService): RedisOptions {
     db: config.getOrThrow<number>('redis.dbIndex'),
     username: config.get<string>('redis.user') || undefined,
     password: config.get<string>('redis.password') || undefined,
+    tls: config.get<boolean>('redis.tls') ? {} : undefined,
   };
 }

@@ -17,6 +17,7 @@ import { EventType } from '../../generated/prisma/enums';
 import type { Event, Item, Prisma } from '../../generated/prisma/client';
 import { DatabaseService } from '../database/database.service';
 
+import { ITEM_PROCESS_JOB_OPTIONS } from './item.constant';
 import type { CreateItemInput, ListItemsQueryDto } from './item.dto';
 
 @Injectable()
@@ -87,7 +88,25 @@ export class ItemService implements OnModuleInit, OnModuleDestroy {
       return created;
     });
 
-    await this.itemsQueue.add('process', { itemId: item.id });
+    try {
+      await this.itemsQueue.add(
+        'process',
+        { itemId: item.id },
+        ITEM_PROCESS_JOB_OPTIONS,
+      );
+    } catch (err) {
+      // With no job the item would show `pending` forever: hide it (soft
+      // delete), then fail the request so the client can resubmit.
+      await this.db.item
+        .update({ where: { id: item.id }, data: { deleted_at: new Date() } })
+        .catch((cleanupErr: unknown) =>
+          this.logger.error(
+            `Could not hide unqueued item ${item.id}`,
+            cleanupErr,
+          ),
+        );
+      throw err;
+    }
 
     // `size` is a `bigint` off the wire; the JSON serializer can't handle it.
     return this.commonService.successTimestamp({
@@ -199,6 +218,15 @@ export class ItemService implements OnModuleInit, OnModuleDestroy {
     const item = await this.db.item.findUniqueOrThrow({
       where: { id: itemId },
     });
+
+    // Jobs are retried, and a retry can follow a run that already recorded
+    // its result: never record a second one.
+    const alreadyProcessed = await this.db.event.findFirst({
+      where: { item_id: item.id, type: EventType.item_processed },
+    });
+    if (alreadyProcessed) {
+      return;
+    }
 
     const { score } = await this.scoreItem(item);
 

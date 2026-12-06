@@ -16,6 +16,7 @@ import { EventType } from '../../generated/prisma/enums';
 import type { Event, Item } from '../../generated/prisma/client';
 import type { DatabaseService } from '../database/database.service';
 
+import { ITEM_PROCESS_JOB_OPTIONS } from './item.constant';
 import { ItemSortField, type ListItemsQueryDto } from './item.dto';
 import { ItemService } from './item.service';
 
@@ -322,15 +323,16 @@ describe('ItemService.submitItem', () => {
     };
     const db = {
       $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
-    } as unknown as DatabaseService;
+      item: { update: jest.fn().mockResolvedValue({}) },
+    };
     const itemsQueue = { add: jest.fn().mockResolvedValue({}) };
     const service = new ItemService(
-      db,
+      db as unknown as DatabaseService,
       itemsQueue as never,
       {} as never, // config - unused here
       new CommonService(),
     );
-    return { service, tx, itemsQueue };
+    return { service, tx, itemsQueue, db };
   }
 
   it('persists the item and its item_submitted event, then enqueues it', async () => {
@@ -358,9 +360,11 @@ describe('ItemService.submitItem', () => {
     expect(tx.event.create).toHaveBeenCalledWith({
       data: { item_id: 'item-1', type: EventType.item_submitted },
     });
-    expect(itemsQueue.add).toHaveBeenCalledWith('process', {
-      itemId: 'item-1',
-    });
+    expect(itemsQueue.add).toHaveBeenCalledWith(
+      'process',
+      { itemId: 'item-1' },
+      ITEM_PROCESS_JOB_OPTIONS,
+    );
     expect(result).toMatchObject({
       success: true,
       data: { id: 'item-1', size: null },
@@ -395,6 +399,53 @@ describe('ItemService.submitItem', () => {
     ).rejects.toThrow('db down');
     expect(itemsQueue.add).not.toHaveBeenCalled();
   });
+
+  it('retries the processing job with backoff', () => {
+    expect(ITEM_PROCESS_JOB_OPTIONS).toMatchObject({
+      attempts: expect.any(Number),
+      backoff: { type: 'exponential' },
+    });
+    expect(ITEM_PROCESS_JOB_OPTIONS.attempts).toBeGreaterThan(1);
+  });
+
+  it('hides the item and fails when it cannot be enqueued', async () => {
+    const { service, itemsQueue, db } = buildService({ id: 'item-4' });
+    itemsQueue.add.mockRejectedValueOnce(new Error('redis down'));
+
+    await expect(
+      service.submitItem({
+        content_type: 'text',
+        label: 'x',
+        value: 'y',
+      } as never),
+    ).rejects.toThrow('redis down');
+    expect(db.item.update).toHaveBeenCalledWith({
+      where: { id: 'item-4' },
+      data: { deleted_at: expect.any(Date) },
+    });
+  });
+
+  it('still reports the enqueue error when hiding the item fails too', async () => {
+    const error = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    const { service, itemsQueue, db } = buildService({ id: 'item-5' });
+    itemsQueue.add.mockRejectedValueOnce(new Error('redis down'));
+    db.item.update.mockRejectedValueOnce(new Error('db down'));
+
+    await expect(
+      service.submitItem({
+        content_type: 'text',
+        label: 'x',
+        value: 'y',
+      } as never),
+    ).rejects.toThrow('redis down');
+    expect(error).toHaveBeenCalledWith(
+      'Could not hide unqueued item item-5',
+      expect.any(Error),
+    );
+    error.mockRestore();
+  });
 });
 
 describe('ItemService.processItem', () => {
@@ -407,7 +458,10 @@ describe('ItemService.processItem', () => {
     const item = makeItemRow({ id: 'item-1', value: 'v', size: 10n });
     const db = {
       item: { findUniqueOrThrow: jest.fn().mockResolvedValue(item) },
-      event: { create: jest.fn().mockResolvedValue({}) },
+      event: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({}),
+      },
     } as unknown as DatabaseService;
     const service = new ItemService(db, {} as never, {} as never, {} as never);
 
@@ -431,12 +485,37 @@ describe('ItemService.processItem', () => {
     expect(data.payload.score).toBeLessThanOrEqual(100);
   });
 
+  it('records nothing when a retried job finds the item already processed', async () => {
+    const db = {
+      item: {
+        findUniqueOrThrow: jest
+          .fn()
+          .mockResolvedValue(makeItemRow({ id: 'item-1' })),
+      },
+      event: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'evt-1' }),
+        create: jest.fn(),
+      },
+    } as unknown as DatabaseService;
+    const service = new ItemService(db, {} as never, {} as never, {} as never);
+
+    await service.processItem('item-1');
+
+    expect(db.event.findFirst).toHaveBeenCalledWith({
+      where: { item_id: 'item-1', type: EventType.item_processed },
+    });
+    expect(db.event.create).not.toHaveBeenCalled();
+  });
+
   it('fails without recording an event when the item does not exist', async () => {
     const db = {
       item: {
         findUniqueOrThrow: jest.fn().mockRejectedValue(new Error('not found')),
       },
-      event: { create: jest.fn() },
+      event: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn(),
+      },
     } as unknown as DatabaseService;
     const service = new ItemService(db, {} as never, {} as never, {} as never);
 

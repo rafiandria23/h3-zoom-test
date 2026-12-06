@@ -65,8 +65,10 @@ export class SubmitItemDto {
   })
   // No coercion here: `value` is legitimately a string or a number, and the
   // wire format (JSON) already carries that distinction. The custom validator
-  // below is what enforces the right runtime type per `content_type`.
-  @IsOptional()
+  // below is what enforces the right runtime type per `content_type`. No
+  // `@IsOptional()`: it would skip that validator whenever `value` is missing
+  // or null, letting a text/numeric item through with no value at all. The
+  // validator itself allows a missing value for `file`.
   @IsValidValueForContentType()
   value?: string | number;
 

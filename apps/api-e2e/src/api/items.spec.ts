@@ -181,6 +181,18 @@ describe('POST /api/v1/items', () => {
     });
   });
 
+  it('rejects an upload attached to a non-file item', async () => {
+    const form = new FormData();
+    form.append('content_type', 'text');
+    form.append('label', uniqueLabel('stray'));
+    form.append('value', 'x');
+    form.append('file', new Blob(['x'], { type: 'text/plain' }), 'stray.txt');
+
+    const res = await axios.post(ITEMS, form, { validateStatus: () => true });
+
+    expect(res.status).toBe(400);
+  });
+
   it('ignores client-supplied file metadata on a JSON submission', async () => {
     const data = await submit({
       content_type: 'text',
@@ -213,6 +225,12 @@ describe('POST /api/v1/items', () => {
       'a string value for numeric',
       { content_type: 'numeric', label: 'x', value: '42' },
     ],
+    ['a missing value for text', { content_type: 'text', label: 'x' }],
+    [
+      'a null value for numeric',
+      { content_type: 'numeric', label: 'x', value: null },
+    ],
+    ['a file item with no upload', { content_type: 'file', label: 'x' }],
   ])('rejects %s with 400', async (_, body) => {
     const res = await post(body);
 

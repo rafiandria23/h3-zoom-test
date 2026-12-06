@@ -70,6 +70,21 @@ describe('SubmitItemDto (via the app-wide ValidationPipe)', () => {
     ).rejects.toThrow();
   });
 
+  it.each([
+    ['text', undefined],
+    ['text', null],
+    ['long_text', undefined],
+    ['numeric', undefined],
+    ['numeric', null],
+  ])(
+    'rejects a %s submission whose value is %s',
+    async (content_type, value) => {
+      await expect(
+        transform({ content_type, label: 'L', value }),
+      ).rejects.toThrow();
+    },
+  );
+
   it('rejects a submission with no label', async () => {
     await expect(
       transform({ content_type: 'text', value: 'Some text' }),

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -28,6 +29,7 @@ import {
   StoredFileDescriptor,
 } from '../file/file.interceptor';
 import type { StoredFile } from '../file/file.service';
+import { ContentType } from '../../generated/prisma/enums';
 
 import {
   ItemDto,
@@ -56,6 +58,19 @@ export class ItemController {
     @Body() body: SubmitItemDto,
     @StoredFileDescriptor() storedFile: Partial<StoredFile>,
   ) {
+    // The upload is consumed by `MultipartInterceptor`, outside the DTO, so
+    // whether a file came with the item can only be checked here.
+    const isFileItem = body.content_type === ContentType.file;
+    if (isFileItem !== (storedFile.file_ref !== undefined)) {
+      // TODO(refactor): a rejected non-file item's upload is already on disk;
+      // the interceptor would need to know content_type up front to skip it.
+      throw new BadRequestException(
+        isFileItem
+          ? 'file is required for content_type "file"'
+          : `file is not allowed for content_type "${body.content_type}"`,
+      );
+    }
+
     return this.itemService.submitItem({ ...body, ...storedFile });
   }
 

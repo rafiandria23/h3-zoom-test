@@ -61,6 +61,27 @@ describe('ItemController', () => {
     });
   });
 
+  it('rejects a file item without an upload', () => {
+    const { controller, service } = buildController();
+
+    expect(() =>
+      controller.submit({ content_type: 'file', label: 'doc' } as never, {}),
+    ).toThrow('file is required for content_type "file"');
+    expect(service.submitItem).not.toHaveBeenCalled();
+  });
+
+  it('rejects an upload on a non-file item', () => {
+    const { controller, service } = buildController();
+
+    expect(() =>
+      controller.submit(
+        { content_type: 'text', label: 'note', value: 'x' } as never,
+        { file_ref: 'abc-x.txt', mime_type: 'text/plain', size: 1 },
+      ),
+    ).toThrow('file is not allowed for content_type "text"');
+    expect(service.submitItem).not.toHaveBeenCalled();
+  });
+
   it('list delegates the query to the service', async () => {
     const { controller, service } = buildController();
     const query = { page: 1, size: 20 } as never;

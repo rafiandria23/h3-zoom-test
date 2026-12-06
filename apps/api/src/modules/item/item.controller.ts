@@ -20,6 +20,7 @@ import {
 import {
   Observable,
   concatMap,
+  defer,
   from,
   interval,
   map,
@@ -101,8 +102,15 @@ export class ItemController {
     let cursor = parseCursor(lastEventId);
 
     // Drain everything persisted past the current cursor, advancing it as we go.
+    // A fresh connection (no valid Last-Event-ID) starts at the live tail rather
+    // than replaying the whole log: clients load the current list over REST.
+    // The first drain resolves that tail, so it is read after the tick
+    // subscription below is in place.
     const drain = (): Observable<MessageEvent> =>
-      from(this.itemService.iterateEventsSince(cursor)).pipe(
+      defer(
+        async () => (cursor ??= await this.itemService.latestEventSeq()),
+      ).pipe(
+        concatMap((since) => from(this.itemService.iterateEventsSince(since))),
         tap((row) => {
           cursor = row.seq;
         }),

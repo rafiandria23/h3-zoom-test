@@ -17,8 +17,9 @@ const row = (seq: number): Row => ({
  * Fake service whose event log is a mutable array: `iterateEventsSince`
  * yields the rows past the cursor, like the real `seq > cursor` query.
  */
-function buildController(log: Row[] = []) {
+function buildController(log: Row[] = [], tail = 0n) {
   const processed = new Subject<void>();
+  const latestEventSeq = jest.fn().mockResolvedValue(tail);
   const iterateEventsSince = jest.fn(async function* (cursor: bigint | null) {
     yield* log.filter((r) => cursor === null || r.seq > cursor);
   });
@@ -26,6 +27,7 @@ function buildController(log: Row[] = []) {
     submitItem: jest.fn().mockResolvedValue('submitted'),
     listItems: jest.fn().mockResolvedValue('listed'),
     iterateEventsSince,
+    latestEventSeq,
     processedEvents: processed.asObservable(),
   } as unknown as ItemService;
 
@@ -34,6 +36,7 @@ function buildController(log: Row[] = []) {
     service,
     processed,
     iterateEventsSince,
+    latestEventSeq,
   };
 }
 
@@ -107,22 +110,60 @@ describe('ItemController.sseEvents', () => {
   });
 
   it.each([
-    ['missing', undefined, null],
-    ['empty', '', null],
-    ['non-numeric', 'not-a-seq', null],
+    ['missing', undefined, 42n],
+    ['empty', '', 42n],
+    ['non-numeric', 'not-a-seq', 42n],
     ['numeric', '7', 7n],
   ])(
-    'parses a %s Last-Event-ID into the replay cursor',
+    'starts a %s Last-Event-ID at cursor %p (the live tail unless it resumes)',
     async (_, header, cursor) => {
-      const { controller, iterateEventsSince } = buildController();
+      const { controller, iterateEventsSince, latestEventSeq } =
+        buildController([], 42n);
 
-      const sub = controller.sseEvents(header).subscribe();
+      open(controller, header);
       await flush();
-      sub.unsubscribe();
 
       expect(iterateEventsSince).toHaveBeenCalledWith(cursor);
+      expect(latestEventSeq).toHaveBeenCalledTimes(cursor === 42n ? 1 : 0);
     },
   );
+
+  it('sends a fresh connection no history, only what happens next', async () => {
+    const log = [row(1), row(2), row(3)];
+    const { controller, processed, latestEventSeq } = buildController(log, 3n);
+
+    const seen = open(controller);
+    await flush();
+    expect(seen).toEqual([]);
+
+    log.push(row(4));
+    processed.next();
+    await flush();
+
+    expect(seen.map((m) => m.id)).toEqual(['4']);
+    expect(latestEventSeq).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a tick that arrives while the live tail is still being resolved', async () => {
+    const log = [row(1)];
+    const { controller, processed, latestEventSeq } = buildController(log);
+    let resolveTail!: (seq: bigint) => void;
+    latestEventSeq.mockReturnValueOnce(
+      new Promise<bigint>((resolve) => {
+        resolveTail = resolve;
+      }),
+    );
+
+    const seen = open(controller);
+    log.push(row(2));
+    processed.next();
+    resolveTail(1n);
+    for (let i = 0; i < 5; i++) {
+      await flush();
+    }
+
+    expect(seen.map((m) => m.id)).toEqual(['2']);
+  });
 
   it('replays the backlog past the cursor, then re-drains from the advanced cursor on each tick', async () => {
     const log = [row(1), row(2), row(3)];

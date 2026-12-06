@@ -127,6 +127,30 @@ describe('ItemService.iterateEventsSince', () => {
   });
 });
 
+describe('ItemService.latestEventSeq', () => {
+  const build = (max: bigint | null) => {
+    const aggregate = jest.fn().mockResolvedValue({ _max: { seq: max } });
+    const db = { event: { aggregate } } as unknown as DatabaseService;
+    return {
+      service: new ItemService(db, {} as never, {} as never, {} as never),
+      aggregate,
+    };
+  };
+
+  it('returns the newest seq', async () => {
+    const { service, aggregate } = build(42n);
+
+    await expect(service.latestEventSeq()).resolves.toBe(42n);
+    expect(aggregate).toHaveBeenCalledWith({ _max: { seq: true } });
+  });
+
+  it('returns 0n for an empty log, so every future event is past it', async () => {
+    const { service } = build(null);
+
+    await expect(service.latestEventSeq()).resolves.toBe(0n);
+  });
+});
+
 describe('ItemService.listItems', () => {
   function makeItem(id: string, over: Partial<Item> = {}): Item {
     return {

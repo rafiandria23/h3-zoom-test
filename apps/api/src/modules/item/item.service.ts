@@ -157,6 +157,13 @@ export class ItemService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  /** The newest event's `seq`, or `0n` when the log is empty. */
+  public async latestEventSeq(): Promise<bigint> {
+    const { _max } = await this.db.event.aggregate({ _max: { seq: true } });
+
+    return _max.seq ?? 0n;
+  }
+
   /**
    * Replays the persisted event log past `cursor` (a `Last-Event-ID` = `seq`),
    * oldest first, paging until drained. `null` replays from the beginning.

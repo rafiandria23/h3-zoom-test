@@ -77,6 +77,7 @@ async function waitForDone(id: string): Promise<ListEntry> {
 async function collectSse(
   until: (frames: SseFrame[]) => boolean,
   headers: Record<string, string> = {},
+  onOpen?: () => Promise<unknown>,
 ): Promise<{ frames: SseFrame[]; contentType: string | null }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PROCESSING_TIMEOUT_MS);
@@ -84,6 +85,8 @@ async function collectSse(
     headers,
     signal: controller.signal,
   });
+  // The stream is open (headers received); frames buffer until read below.
+  await onOpen?.();
   const frames: SseFrame[] = [];
   const decoder = new TextDecoder();
   let buffer = '';
@@ -321,39 +324,47 @@ describe('GET /api/v1/items', () => {
 });
 
 describe('GET /api/v1/items/events (SSE)', () => {
-  it('replays the log and delivers item_submitted then item_processed, resumable by Last-Event-ID', async () => {
-    const { id } = await submit({
+  it('starts a fresh connection at the live tail and resumes by Last-Event-ID', async () => {
+    // Fully processed before the stream opens: it is history.
+    const old = await submit({
       content_type: 'text',
-      label: uniqueLabel('sse'),
+      label: uniqueLabel('sse-old'),
       value: 'v',
     });
+    await waitForDone(old.id);
+
+    let id = '';
     const hasProcessed = (frames: SseFrame[]) =>
       framesFor(frames, id).some((f) => f.event === 'item_processed');
 
-    const { frames, contentType } = await collectSse(hasProcessed);
+    const { frames, contentType } = await collectSse(
+      hasProcessed,
+      {},
+      async () => {
+        ({ id } = await submit({
+          content_type: 'text',
+          label: uniqueLabel('sse-new'),
+          value: 'v',
+        }));
+      },
+    );
 
     expect(contentType).toMatch(/^text\/event-stream/);
-    const own = framesFor(frames, id);
-    expect(own.map((f) => f.event)).toEqual([
-      'item_submitted',
-      'item_processed',
-    ]);
-    expect(BigInt(own[1].id as string)).toBeGreaterThan(
-      BigInt(own[0].id as string),
-    );
-    expect(own[1].data?.payload).toEqual({ score: expect.any(Number) });
+    expect(framesFor(frames, old.id)).toEqual([]);
+    const processed = framesFor(frames, id).find(
+      (f) => f.event === 'item_processed',
+    ) as SseFrame;
+    expect(processed.data?.payload).toEqual({ score: expect.any(Number) });
 
-    // Resume just after `item_submitted`: the stream must start past that
-    // cursor and still deliver the processed event.
+    // Resume from just before that event: it must be redelivered, and nothing
+    // at or before the cursor may come back.
+    const cursor = BigInt(processed.id as string) - 1n;
     const resumed = await collectSse(hasProcessed, {
-      'Last-Event-ID': own[0].id as string,
+      'Last-Event-ID': cursor.toString(),
     });
-    const cursor = BigInt(own[0].id as string);
     expect(
       resumed.frames.every((f) => f.id === undefined || BigInt(f.id) > cursor),
     ).toBe(true);
-    expect(framesFor(resumed.frames, id).map((f) => f.event)).toEqual([
-      'item_processed',
-    ]);
+    expect(framesFor(resumed.frames, id)).toEqual([processed]);
   });
 });

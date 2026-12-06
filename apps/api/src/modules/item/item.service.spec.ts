@@ -1,3 +1,12 @@
+// Only QueueEvents talks to Redis on construction; keep the rest of bullmq real.
+jest.mock('bullmq', () => ({
+  ...jest.requireActual('bullmq'),
+  QueueEvents: jest.fn(),
+}));
+
+import { Logger } from '@nestjs/common';
+import { QueueEvents } from 'bullmq';
+
 import {
   CommonService,
   SSE_EVENT_REPLAY_PAGE_SIZE,
@@ -212,3 +221,241 @@ describe('ItemService.listItems', () => {
     expect(result.data).toEqual([]);
   });
 });
+
+describe('ItemService lifecycle', () => {
+  const MockQueueEvents = QueueEvents as unknown as jest.Mock;
+
+  function buildService() {
+    const handlers: Record<string, (arg?: unknown) => void> = {};
+    const queueEvents = {
+      on: jest.fn((name: string, fn: (arg?: unknown) => void) => {
+        handlers[name] = fn;
+      }),
+      waitUntilReady: jest.fn().mockResolvedValue(undefined),
+      close: jest.fn().mockResolvedValue(undefined),
+    };
+    MockQueueEvents.mockImplementation(() => queueEvents);
+    const config = {
+      getOrThrow: jest.fn(
+        (key: string) =>
+          ({
+            'redis.host': '127.0.0.1',
+            'redis.port': 6379,
+            'redis.dbIndex': 2,
+          })[key],
+      ),
+    };
+    const service = new ItemService(
+      {} as never, // db - unused here
+      {} as never, // itemsQueue - unused here
+      config as never,
+      {} as never, // commonService - unused here
+    );
+    return { service, queueEvents, handlers };
+  }
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    MockQueueEvents.mockReset();
+  });
+
+  it('connects QueueEvents to the configured Redis and waits until ready', async () => {
+    const { service, queueEvents } = buildService();
+
+    await service.onModuleInit();
+
+    expect(MockQueueEvents).toHaveBeenCalledWith('items', {
+      connection: { host: '127.0.0.1', port: 6379, db: 2 },
+    });
+    expect(queueEvents.waitUntilReady).toHaveBeenCalled();
+  });
+
+  it('turns every "completed" job into a processedEvents tick', async () => {
+    const { service, handlers } = buildService();
+    await service.onModuleInit();
+    const tick = jest.fn();
+    service.processedEvents.subscribe(tick);
+
+    handlers['completed']();
+    handlers['completed']();
+
+    expect(tick).toHaveBeenCalledTimes(2);
+  });
+
+  it('logs QueueEvents errors instead of crashing', async () => {
+    const error = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    const { service, handlers } = buildService();
+    await service.onModuleInit();
+
+    const err = new Error('redis down');
+    handlers['error'](err);
+
+    expect(error).toHaveBeenCalledWith('items QueueEvents error', err);
+  });
+
+  it('completes open streams and closes QueueEvents on destroy', async () => {
+    const { service, queueEvents } = buildService();
+    await service.onModuleInit();
+    const complete = jest.fn();
+    service.processedEvents.subscribe({ complete });
+
+    await service.onModuleDestroy();
+
+    expect(complete).toHaveBeenCalled();
+    expect(queueEvents.close).toHaveBeenCalled();
+  });
+
+  it('destroys cleanly when init never ran', async () => {
+    const { service } = buildService();
+
+    await expect(service.onModuleDestroy()).resolves.toBeUndefined();
+  });
+});
+
+describe('ItemService.submitItem', () => {
+  function buildService(created: Partial<Item>) {
+    const tx = {
+      item: { create: jest.fn().mockResolvedValue(created) },
+      event: { create: jest.fn().mockResolvedValue({}) },
+    };
+    const db = {
+      $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+    } as unknown as DatabaseService;
+    const itemsQueue = { add: jest.fn().mockResolvedValue({}) };
+    const service = new ItemService(
+      db,
+      itemsQueue as never,
+      {} as never, // config - unused here
+      new CommonService(),
+    );
+    return { service, tx, itemsQueue };
+  }
+
+  it('persists the item and its item_submitted event, then enqueues it', async () => {
+    const { service, tx, itemsQueue } = buildService({
+      id: 'item-1',
+      size: null,
+    });
+
+    const result = await service.submitItem({
+      content_type: 'text',
+      label: 'hello',
+      value: 'world',
+    } as never);
+
+    expect(tx.item.create).toHaveBeenCalledWith({
+      data: {
+        content_type: 'text',
+        label: 'hello',
+        value: 'world',
+        file_ref: undefined,
+        mime_type: undefined,
+        size: undefined,
+      },
+    });
+    expect(tx.event.create).toHaveBeenCalledWith({
+      data: { item_id: 'item-1', type: EventType.item_submitted },
+    });
+    expect(itemsQueue.add).toHaveBeenCalledWith('process', {
+      itemId: 'item-1',
+    });
+    expect(result).toMatchObject({
+      success: true,
+      data: { id: 'item-1', size: null },
+    });
+  });
+
+  it('never returns the persisted bigint size', async () => {
+    const { service } = buildService({ id: 'item-2', size: 20480n });
+
+    const result = await service.submitItem({
+      content_type: 'file',
+      label: 'doc',
+      file_ref: 'abc-doc.pdf',
+      mime_type: 'application/pdf',
+      size: 20480,
+    } as never);
+
+    expect(result.data).toMatchObject({ size: 20480 });
+    expect(typeof (result.data as { size: unknown }).size).toBe('number');
+  });
+
+  it('does not enqueue when the transaction fails', async () => {
+    const { service, tx, itemsQueue } = buildService({ id: 'item-3' });
+    tx.event.create.mockRejectedValueOnce(new Error('db down'));
+
+    await expect(
+      service.submitItem({
+        content_type: 'text',
+        label: 'x',
+        value: 'y',
+      } as never),
+    ).rejects.toThrow('db down');
+    expect(itemsQueue.add).not.toHaveBeenCalled();
+  });
+});
+
+describe('ItemService.processItem', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('waits, scores the item 0-100, and records an item_processed event', async () => {
+    jest.useFakeTimers();
+    const item = makeItemRow({ id: 'item-1', value: 'v', size: 10n });
+    const db = {
+      item: { findUniqueOrThrow: jest.fn().mockResolvedValue(item) },
+      event: { create: jest.fn().mockResolvedValue({}) },
+    } as unknown as DatabaseService;
+    const service = new ItemService(db, {} as never, {} as never, {} as never);
+
+    const done = service.processItem('item-1');
+    await jest.advanceTimersByTimeAsync(1999);
+    expect(db.event.create).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(1);
+    await done;
+
+    expect(db.item.findUniqueOrThrow).toHaveBeenCalledWith({
+      where: { id: 'item-1' },
+    });
+    const { data } = (db.event.create as jest.Mock).mock.calls[0][0];
+    expect(data).toEqual({
+      item_id: 'item-1',
+      type: EventType.item_processed,
+      payload: { score: expect.any(Number) },
+    });
+    expect(Number.isInteger(data.payload.score)).toBe(true);
+    expect(data.payload.score).toBeGreaterThanOrEqual(0);
+    expect(data.payload.score).toBeLessThanOrEqual(100);
+  });
+
+  it('fails without recording an event when the item does not exist', async () => {
+    const db = {
+      item: {
+        findUniqueOrThrow: jest.fn().mockRejectedValue(new Error('not found')),
+      },
+      event: { create: jest.fn() },
+    } as unknown as DatabaseService;
+    const service = new ItemService(db, {} as never, {} as never, {} as never);
+
+    await expect(service.processItem('missing')).rejects.toThrow('not found');
+    expect(db.event.create).not.toHaveBeenCalled();
+  });
+});
+
+function makeItemRow(over: Partial<Item>): Item {
+  return {
+    content_type: 'text',
+    label: 'label',
+    value: null,
+    file_ref: null,
+    mime_type: null,
+    size: null,
+    created_at: new Date('2026-01-01T00:00:00.000Z'),
+    updated_at: new Date('2026-01-01T00:00:00.000Z'),
+    deleted_at: null,
+    ...over,
+  } as Item;
+}

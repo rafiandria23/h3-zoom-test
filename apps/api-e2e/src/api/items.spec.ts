@@ -184,6 +184,14 @@ describe('POST /api/v1/items', () => {
     });
   });
 
+  it('reports the per-client submit rate limit on every submission', async () => {
+    const res = await post({ content_type: 'text', label: '', value: 'x' });
+
+    expect(res.status).toBe(400);
+    expect(res.headers['x-ratelimit-limit']).toBe('60');
+    expect(Number(res.headers['x-ratelimit-remaining'])).toBeLessThan(60);
+  });
+
   it('rejects an upload attached to a non-file item', async () => {
     const form = new FormData();
     form.append('content_type', 'text');

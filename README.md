@@ -86,16 +86,17 @@ cp .env.example .env
 
 ### Variables
 
-| Variable                                                                         | Default                                                                 | Purpose                                                                                                                                                    |
-| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`                                                                       | `development`                                                           | `development` also enables Swagger UI at the API root.                                                                                                     |
-| `LOG_LEVEL`                                                                      | `info`                                                                  | Fastify logger level.                                                                                                                                      |
-| `API_HOST` / `API_PORT`                                                          | `127.0.0.1` / `3000`                                                    | Address the API binds to.                                                                                                                                  |
-| `WEB_SCHEME` / `WEB_HOST` / `WEB_PORT`                                           | `http` / `127.0.0.1` / `4000`                                           | Browser origin of the web app. The API uses this to build its CORS allowlist.                                                                              |
-| `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASSWORD` / `DB_NAME`                    | `127.0.0.1` / `5432` / `rafiandria23` / `rafiandria23` / `h3_zoom_test` | PostgreSQL connection.                                                                                                                                     |
-| `REDIS_HOST` / `REDIS_PORT` / `REDIS_USER` / `REDIS_PASSWORD` / `REDIS_DB_INDEX` | `127.0.0.1` / `6379` / `rafiandria23` / `rafiandria23` / `0`            | Redis connection for BullMQ. Every connection authenticates as `REDIS_USER`; leave user and password empty for a Redis without ACL users.                  |
-| `REDIS_TLS`                                                                      | `false`                                                                 | `true` connects to Redis over TLS (ElastiCache with encryption in transit, always on for Serverless).                                                      |
-| `NEXT_PUBLIC_API_URL`                                                            | `http://127.0.0.1:3000`                                                 | **Compose build arg only.** Inlined into the web bundle at build time, so it must be the _browser‑facing_ API origin — never an internal compose hostname. |
+| Variable                                                                         | Default                                                                 | Purpose                                                                                                                                                                                          |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NODE_ENV`                                                                       | `development`                                                           | `development` also enables Swagger UI at the API root.                                                                                                                                           |
+| `LOG_LEVEL`                                                                      | `info`                                                                  | Fastify logger level.                                                                                                                                                                            |
+| `API_HOST` / `API_PORT`                                                          | `127.0.0.1` / `3000`                                                    | Address the API binds to.                                                                                                                                                                        |
+| `WEB_SCHEME` / `WEB_HOST` / `WEB_PORT`                                           | `http` / `127.0.0.1` / `4000`                                           | Browser origin of the web app. The API uses this to build its CORS allowlist.                                                                                                                    |
+| `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASSWORD` / `DB_NAME`                    | `127.0.0.1` / `5432` / `rafiandria23` / `rafiandria23` / `h3_zoom_test` | PostgreSQL connection.                                                                                                                                                                           |
+| `REDIS_HOST` / `REDIS_PORT` / `REDIS_USER` / `REDIS_PASSWORD` / `REDIS_DB_INDEX` | `127.0.0.1` / `6379` / `rafiandria23` / `rafiandria23` / `0`            | Redis connection for BullMQ. Every connection authenticates as `REDIS_USER`; leave user and password empty for a Redis without ACL users.                                                        |
+| `REDIS_TLS`                                                                      | `false`                                                                 | `true` connects to Redis over TLS (ElastiCache with encryption in transit, always on for Serverless).                                                                                            |
+| `API_TRUST_PROXY`                                                                | `0`                                                                     | Proxy hops in front of the API (ALB = 1, CloudFront + ALB = 2). The API takes the client IP, which keys the submit rate limit, from that many `X-Forwarded-For` entries. `0` ignores the header. |
+| `NEXT_PUBLIC_API_URL`                                                            | `http://127.0.0.1:3000`                                                 | **Compose build arg only.** Inlined into the web bundle at build time, so it must be the _browser‑facing_ API origin — never an internal compose hostname.                                       |
 
 ---
 
@@ -290,13 +291,13 @@ docker compose up --build migrate
 
 ### API surface
 
-| Method | Path                   | Description                                                                                                                                       |
-| ------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/v1`              | Liveness: health / timestamp. Never touches Postgres or Redis.                                                                                    |
-| `GET`  | `/api/v1/ready`        | Readiness: `503` until Postgres and Redis both answer (2 s budget).                                                                               |
-| `POST` | `/api/v1/items`        | Submit an item (`application/json` or `multipart/form-data` for files). Persists it, emits `item_submitted`, enqueues it on the `items` queue.    |
-| `GET`  | `/api/v1/items`        | Paginated list with processing status (`?page=&size=&sort_by=&sort_direction=`).                                                                  |
-| `GET`  | `/api/v1/items/events` | SSE stream of `item_submitted` / `item_processed` events. Starts at the live tail; resumes after `Last-Event-ID` (send `0` for the full history). |
+| Method | Path                   | Description                                                                                                                                                                                                                                 |
+| ------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1`              | Liveness: health / timestamp. Never touches Postgres or Redis.                                                                                                                                                                              |
+| `GET`  | `/api/v1/ready`        | Readiness: `503` until Postgres and Redis both answer (2 s budget).                                                                                                                                                                         |
+| `POST` | `/api/v1/items`        | Submit an item (`application/json` or `multipart/form-data` for files). Persists it, emits `item_submitted`, enqueues it on the `items` queue. Limited to 60 per minute per client IP across all instances (`429` + `Retry-After` past it). |
+| `GET`  | `/api/v1/items`        | Paginated list with processing status (`?page=&size=&sort_by=&sort_direction=`).                                                                                                                                                            |
+| `GET`  | `/api/v1/items/events` | SSE stream of `item_submitted` / `item_processed` events. Starts at the live tail; resumes after `Last-Event-ID` (send `0` for the full history).                                                                                           |
 
 ---
 
@@ -382,6 +383,8 @@ equivalents with little change:
   on the ALB rather than API Gateway) and CloudFront for TLS. Point the ALB target
   group's health check at `/api/v1/ready`, and keep ECS's container health check on
   `/api/v1`, so a Redis blip takes tasks out of rotation instead of restarting them all.
+  Set `API_TRUST_PROXY=2` (CloudFront + ALB) so the submit rate limit sees client IPs;
+  its counters live in Redis, so the limit holds across tasks.
 - **Web → the Next.js standalone image on ECS Fargate** behind the same ALB/CloudFront,
   or Amplify Hosting. `NEXT_PUBLIC_API_URL` is baked in at image build time, so it must
   be set to the public API origin in the build pipeline.

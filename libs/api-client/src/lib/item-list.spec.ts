@@ -49,7 +49,7 @@ describe('itemListApi.items (infinite query)', () => {
 
   beforeEach(() => {
     requests = [];
-    global.fetch = jest.fn(async (input: RequestInfo | URL) => {
+    global.fetch = jest.fn(async (input: Parameters<typeof fetch>[0]) => {
       requests.push(input as Request);
       return new Response(JSON.stringify(page(PAGE_SIZE)), {
         headers: { 'content-type': 'application/json' },

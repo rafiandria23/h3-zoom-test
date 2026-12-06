@@ -38,7 +38,7 @@ Always use the full scoped project name in Nx commands.
 
 ## 4. Stack Details
 
-- Node.js 26 (Docker `node:26-alpine`; CI `lts/*`). Node 25+ doesn't bundle Corepack, so it's installed pinned (`corepack@0.36.0`) via npm
+- Node.js 26, pinned by `.nvmrc` (local nvm and CI's `setup-node`) and the Docker `node:26-alpine` images; keep them on the same major. Node 25+ doesn't bundle Corepack, so it's installed pinned (`corepack@0.36.0`) via npm
 - Yarn 4.19.0 via Corepack (`packageManager` field), `nodeLinker: node-modules`, no vendored binary
 - Nx 24.1.1 — `nx` and every `@nx/*` on one exact version, enforced by `yarn.config.cjs` (`yarn constraints`)
 - TypeScript ~6.0, `strict: true` (`tsconfig.base.json`: `nodenext`, `noUnusedLocals`, `noImplicitReturns`, `noImplicitOverride`)

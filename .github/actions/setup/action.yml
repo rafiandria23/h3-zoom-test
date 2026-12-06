@@ -1,15 +1,16 @@
 name: Setup workspace
 description: >
-  Node.js (current LTS) with Corepack-managed Yarn, restored Yarn and Nx
+  Node.js (the major in .nvmrc) with Corepack-managed Yarn, restored Yarn and Nx
   caches, and an immutable workspace install.
 
 runs:
   using: composite
   steps:
-    - name: Set up Node.js (LTS)
+    - name: Set up Node.js
       uses: actions/setup-node@v7.1.0
       with:
-        node-version: lts/*
+        # Same major as the Docker images (node:26-alpine) and local nvm.
+        node-version-file: .nvmrc
         check-latest: true
         # Yarn only exists after Corepack is enabled below, so the Yarn cache
         # is restored manually instead of via setup-node's built-in caching.

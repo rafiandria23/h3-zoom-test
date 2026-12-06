@@ -47,7 +47,9 @@ export function useItemEvents(): { status: SseStatus } {
   // Tie the subscription to mount/unmount only; a new dispatch identity must
   // not tear it down and reopen it.
   const dispatchRef = useRef(dispatch);
-  dispatchRef.current = dispatch;
+  useEffect(() => {
+    dispatchRef.current = dispatch;
+  }, [dispatch]);
 
   useEffect(() => {
     let invalidateTimer: ReturnType<typeof setTimeout> | undefined;

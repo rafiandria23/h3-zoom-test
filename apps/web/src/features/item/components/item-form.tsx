@@ -3,12 +3,13 @@
 import {
   type FC,
   type DragEvent,
+  type FormEvent,
   type KeyboardEvent,
   type ReactNode,
   useRef,
   useState,
 } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
@@ -141,7 +142,6 @@ export const ItemForm: FC = () => {
     control,
     register,
     handleSubmit,
-    watch,
     setValue,
     clearErrors,
     reset,
@@ -151,8 +151,8 @@ export const ItemForm: FC = () => {
     defaultValues: DEFAULT_VALUES,
   });
 
-  const contentType = watch('content_type');
-  const file = watch('file');
+  const contentType = useWatch({ control, name: 'content_type' });
+  const file = useWatch({ control, name: 'file' });
 
   const isNumeric = contentType === 'numeric';
   const isFile = contentType === 'file';
@@ -215,45 +215,48 @@ export const ItemForm: FC = () => {
     }
   }
 
-  const onSubmit = handleSubmit(async (data) => {
-    // File items are streamed as `multipart/form-data` so upload progress can
-    // be reported; every other content type goes through the JSON mutation.
-    if (data.content_type === 'file') {
-      if (!data.file) {
+  // handleSubmit is called inside the handler, not during render: the React
+  // Compiler can't tell its callback (which touches fileInputRef) runs later.
+  const onSubmit = (event: FormEvent<HTMLFormElement>) =>
+    handleSubmit(async (data) => {
+      // File items are streamed as `multipart/form-data` so upload progress can
+      // be reported; every other content type goes through the JSON mutation.
+      if (data.content_type === 'file') {
+        if (!data.file) {
+          return;
+        }
+        try {
+          await uploadFile({
+            file: data.file,
+            label: data.label.trim(),
+            contentType: data.content_type,
+          });
+          // Keep the `success` status (and its callout) — only clear the inputs.
+          reset({ ...DEFAULT_VALUES, content_type: 'file' });
+          if (fileInputRef.current) {
+            fileInputRef.current.value = '';
+          }
+        } catch {
+          // Surfaced via `uploadFailed` below.
+        }
         return;
       }
+
+      const dto: SubmitItemDto = {
+        content_type: data.content_type,
+        label: data.label.trim(),
+      };
+      dto.value =
+        data.content_type === 'numeric' ? Number(data.value) : data.value;
+
       try {
-        await uploadFile({
-          file: data.file,
-          label: data.label.trim(),
-          contentType: data.content_type,
-        });
-        // Keep the `success` status (and its callout) — only clear the inputs.
-        reset({ ...DEFAULT_VALUES, content_type: 'file' });
-        if (fileInputRef.current) {
-          fileInputRef.current.value = '';
-        }
+        await submit({ submitItemDto: dto }).unwrap();
+        reset({ ...DEFAULT_VALUES, content_type: data.content_type });
+        resetUpload();
       } catch {
-        // Surfaced via `uploadFailed` below.
+        // Surfaced via `isError` below.
       }
-      return;
-    }
-
-    const dto: SubmitItemDto = {
-      content_type: data.content_type,
-      label: data.label.trim(),
-    };
-    dto.value =
-      data.content_type === 'numeric' ? Number(data.value) : data.value;
-
-    try {
-      await submit({ submitItemDto: dto }).unwrap();
-      reset({ ...DEFAULT_VALUES, content_type: data.content_type });
-      resetUpload();
-    } catch {
-      // Surfaced via `isError` below.
-    }
-  });
+    })(event);
 
   return (
     <Card size="3" asChild>

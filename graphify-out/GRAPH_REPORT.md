@@ -1,24 +1,24 @@
 # Graph Report - h3-zoom-test  (2026-12-06)
 
 ## Corpus Check
-- 216 files · ~106,809 words
+- 217 files · ~108,131 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 26 file(s) not represented in the graph (top: (none) 11, .scss 4, .toml 3)
 
 ## Summary
-- 2340 nodes · 3021 edges · 198 communities (159 shown, 39 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 60 edges (avg confidence: 0.91)
+- 2346 nodes · 3034 edges · 200 communities (160 shown, 40 thin omitted)
+- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 59 edges (avg confidence: 0.91)
 - Token cost: 69,498 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `4aa8df4e`
+- Built from commit: `3ad22943`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - web/package.json
 - Infra Plan & Deploy Docs
-- EnvironmentVariables
+- common.dto.ts
 - item-events-transport.ts
 - API Client Nx Targets
 - item-row.tsx
@@ -36,10 +36,10 @@
 - item-list.tsx
 - item-form.tsx
 - Base TS Compiler Options
-- item.controller.ts
+- item.controller.spec.ts
 - API E2E Project
 - Compose API Environment
-- next.config.js
+- common.util.ts
 - Nx Workspace Config
 - Project: H3 Zoom Test
 - app.module.ts
@@ -85,11 +85,11 @@
 - MockXhr
 - renovate.json
 - SVG Module Typings
-- tsconfig.base.json
-- common.dto.ts
+- DatabaseService
+- .submit
 - use-item-events.spec.ts
 - tsconfig.base.json
-- NodeEnv
+- item-events-worker.ts
 - api/package.json
 - eslint-plugin-react-hooks Dep
 - options
@@ -198,7 +198,7 @@
 - webpack@^5.113.0
 - ResizeObserverStub
 - web/tsconfig.json
-- LogLevel
+- openItemEventsTransport
 - .github/skills/nx-import/references/GRADLE.md
 - .github/skills/nx-plugins/SKILL.md
 - .opencode/skills/nx-import/references/GRADLE.md
@@ -212,6 +212,8 @@
 - react-virtuoso
 - webpack-dev-server@^6.1.0
 - ItemService
+- FakeEventSource
+- createItemEventsHub
 
 ## God Nodes (most connected - your core abstractions)
 1. `ItemService` - 22 edges
@@ -230,12 +232,12 @@
   AGENTS.md → apps/api/src/modules/common/common.dto.ts
 - `Environment` --references--> `EnvironmentVariables`  [INFERRED]
   CLAUDE.md → apps/api/src/modules/common/common.dto.ts
-- `9. Definition of Done (project-specific additions)` --references--> `EnvironmentVariables`  [INFERRED]
-  AGENTS.md → apps/api/src/modules/common/common.dto.ts
-- `9. Definition of Done (project-specific additions)` --references--> `EnvironmentVariables`  [INFERRED]
-  CLAUDE.md → apps/api/src/modules/common/common.dto.ts
 - `3. Architecture Decisions` --references--> `MultipartInterceptor`  [INFERRED]
   AGENTS.md → apps/api/src/modules/file/file.interceptor.ts
+- `3. Architecture Decisions` --references--> `MultipartInterceptor`  [INFERRED]
+  CLAUDE.md → apps/api/src/modules/file/file.interceptor.ts
+- `3. Architecture Decisions` --references--> `FileService`  [INFERRED]
+  AGENTS.md → apps/api/src/modules/file/file.service.ts
 
 ## Import Cycles
 - None detected.
@@ -245,7 +247,7 @@
 - **Item Submit -> Queue -> Process -> SSE Flow** — readme_items_api, readme_prisma_postgresql, readme_bullmq_worker, readme_redis, readme_itemservice_scoreitem, readme_sse_event_stream [EXTRACTED 1.00]
 - **Tier 1 Top-Five Stabilisation Changes** — analysis_version_control, analysis_stateless_vm, analysis_monitoring_alerting, analysis_ci_cd_pipeline, analysis_terraform_iac [EXTRACTED 1.00]
 
-## Communities (198 total, 39 thin omitted)
+## Communities (200 total, 40 thin omitted)
 
 ### Community 0 - "web/package.json"
 Cohesion: 0.21
@@ -255,13 +257,13 @@ Nodes (12): devDependencies, jest-environment-jsdom@~30.5.2, @testing-library/do
 Cohesion: 0.07
 Nodes (49): Health-checked Deploy with Automatic Rollback, CI/CD Pipeline with Automated Tests, CloudWatch Metrics and Alarms, Containerised Deploy (Docker Compose on Single VM), ECS/Fargate (Tier 2 Ceiling), External Uptime Check (UptimeRobot / Healthchecks.io), Managed ElastiCache (Redis) for Cache/Sessions/Queue, Managed RDS Database (+41 more)
 
-### Community 2 - "EnvironmentVariables"
-Cohesion: 0.16
-Nodes (8): 9. Definition of Done (project-specific additions), PaginationSize, Default, Max, Min, EnvironmentVariables, PaginationQueryDto, 9. Definition of Done (project-specific additions)
+### Community 2 - "common.dto.ts"
+Cohesion: 0.07
+Nodes (33): 9. Definition of Done (project-specific additions), LogLevel, Debug, Error, Fatal, Info, Trace, Warn (+25 more)
 
 ### Community 3 - "item-events-transport.ts"
-Cohesion: 0.06
-Nodes (33): Testing, findWorkspaceRoot(), resolveEnvFilePaths(), StreamBadgeProps, ITEM_EVENT_NAMES, nextConnectionStatus(), RECONNECT_ATTEMPTS_BEFORE_STALE, SseStatus (+25 more)
+Cohesion: 0.19
+Nodes (9): StreamBadgeProps, SseStatus, ItemEventFrame, ItemEventsTransport, SHARED_WORKER_PROBE_MS, FakeMessagePort, FakeSharedWorker, Listener (+1 more)
 
 ### Community 4 - "API Client Nx Targets"
 Cohesion: 0.06
@@ -272,8 +274,8 @@ Cohesion: 0.14
 Nodes (13): metadata, RootLayoutProps, DetailList(), DetailListEntry, DetailListProps, ItemDetail(), ItemDetailProps, ItemRow() (+5 more)
 
 ### Community 6 - "Multipart File Upload Interceptor"
-Cohesion: 0.12
-Nodes (10): MultipartInterceptor, MultipartRequest, buildInterceptor(), next, Part, stored, FileService, StoredFile (+2 more)
+Cohesion: 0.10
+Nodes (15): rxjs@^7.8.2, MultipartInterceptor, MultipartRequest, buildInterceptor(), fileRequest(), multipartRequest(), next, Part (+7 more)
 
 ### Community 7 - "Health Check Controller"
 Cohesion: 0.11
@@ -292,16 +294,16 @@ Cohesion: 0.11
 Nodes (19): compilerOptions, allowJs, allowSyntheticDefaultImports, emitDeclarationOnly, esModuleInterop, forceConsistentCasingInFileNames, incremental, jsx (+11 more)
 
 ### Community 11 - "item.service.ts"
-Cohesion: 0.11
-Nodes (8): createPrismaAdapter(), DatabaseService, DB, mockAdapterOptions, CLIENT_EVENT_NAMES, CLIENT_MESSAGE_DATA_KEYS, FindManyArgs, @nestjs/config
+Cohesion: 0.16
+Nodes (5): ITEM_PROCESS_JOB_OPTIONS, CLIENT_EVENT_NAMES, CLIENT_MESSAGE_DATA_KEYS, FindManyArgs, bullmq
 
 ### Community 12 - "Root Layout & Redux Store"
 Cohesion: 0.22
 Nodes (10): mockSetupListeners, StoreProvider(), StoreProviderProps, useAppDispatch, useAppSelector, useAppStore, AppDispatch, AppStore (+2 more)
 
 ### Community 13 - "5. Project-Specific Conventions"
-Cohesion: 0.12
-Nodes (16): 5. Project-Specific Conventions, API (`apps/api`), Contract & API client (`libs/api-client`), Environment, Git, Web (`apps/web`), Workspace & tooling, IsValidValueForContentType() (+8 more)
+Cohesion: 0.15
+Nodes (13): 5. Project-Specific Conventions, Environment, Git, Testing, Web (`apps/web`), Workspace & tooling, IsValidValueForContentType(), 5. Project-Specific Conventions (+5 more)
 
 ### Community 14 - "package.json"
 Cohesion: 0.10
@@ -327,9 +329,9 @@ Nodes (13): CONTENT_TYPE_OPTIONS, DEFAULT_VALUES, itemFormSchema, ItemFormValues
 Cohesion: 0.10
 Nodes (20): compilerOptions, composite, customConditions, declarationMap, emitDeclarationOnly, importHelpers, isolatedModules, lib (+12 more)
 
-### Community 20 - "item.controller.ts"
-Cohesion: 0.08
-Nodes (7): ApiSuccessResponse(), StoredFileDescriptor, ItemController, parseCursor(), buildController(), Row, rxjs
+### Community 20 - "item.controller.spec.ts"
+Cohesion: 0.13
+Nodes (4): ItemController, parseCursor(), buildController(), Row
 
 ### Community 21 - "API E2E Project"
 Cohesion: 0.08
@@ -338,6 +340,10 @@ Nodes (21): devDependencies, axios@^1.22.0, cache, dependsOn, options, name, nx,
 ### Community 22 - "Compose API Environment"
 Cohesion: 0.14
 Nodes (18): environment, API_HOST, API_PORT, DB_HOST, DB_NAME, DB_PASSWORD, DB_PORT, DB_USER (+10 more)
+
+### Community 23 - "common.util.ts"
+Cohesion: 0.16
+Nodes (9): envFiles, port, workspaceRoot, envFilePaths, findWorkspaceRoot(), resolveEnvFilePaths(), validateEnv(), { join } (+1 more)
 
 ### Community 24 - "Nx Workspace Config"
 Cohesion: 0.09
@@ -348,8 +354,8 @@ Cohesion: 0.15
 Nodes (12): 10. Working Rules, 1. Product Overview, 2. Repository Layout, 4. Stack Details, 6. Critical Constraints, 7. Dev Commands, 8. Generated Files (never edit by hand), General Guidelines for working with Nx (+4 more)
 
 ### Community 26 - "app.module.ts"
-Cohesion: 0.19
-Nodes (11): @nestjs/core@^12.6.3, @nestjs/platform-fastify@^12.6.3, @nestjs/swagger@^12.1.3, AppModule, bootstrap(), buildOpenApiDocument(), emit(), OUT_PATH (+3 more)
+Cohesion: 0.26
+Nodes (8): AppModule, bootstrap(), buildOpenApiDocument(), emit(), OUT_PATH, @nestjs/core, @nestjs/platform-fastify, @nestjs/swagger
 
 ### Community 27 - "API Client TS Lib Config"
 Cohesion: 0.13
@@ -372,8 +378,8 @@ Cohesion: 0.17
 Nodes (7): eslintConfig, eslint-config-next@^16.5.0, eslint-plugin-playwright@^2.12.2, @nx/eslint-plugin@24.1.1, eslint-config-next, eslint-plugin-playwright, @nx/eslint-plugin
 
 ### Community 32 - "API App TS Config"
-Cohesion: 0.25
-Nodes (8): compilerOptions, emitDecoratorMetadata, experimentalDecorators, outDir, rootDir, target, tsBuildInfoFile, types
+Cohesion: 0.17
+Nodes (11): compilerOptions, emitDecoratorMetadata, experimentalDecorators, outDir, rootDir, target, tsBuildInfoFile, types (+3 more)
 
 ### Community 33 - "Common Issues"
 Cohesion: 0.07
@@ -424,8 +430,8 @@ Cohesion: 0.20
 Nodes (6): { readFileSync }, swcJestConfig, { readFileSync }, swcJestConfig, { readFileSync }, swcJestConfig
 
 ### Community 45 - "common.constant.ts"
-Cohesion: 0.22
-Nodes (10): lodash@^4.18.1, apiConfig, ENV_KEYS, saved, dbConfig, redisConfig, RADIX, SSE_EVENT_REPLAY_PAGE_SIZE (+2 more)
+Cohesion: 0.29
+Nodes (8): apiConfig, ENV_KEYS, saved, dbConfig, redisConfig, RADIX, lodash, @nestjs/config
 
 ### Community 46 - "API Serve Configurations"
 Cohesion: 0.25
@@ -503,29 +509,25 @@ Nodes (24): args, backoff(), buildOutput(), categorizeTasks(), classify(), elaps
 Cohesion: 0.11
 Nodes (17): config:best-practices, extends, ignorePresets, internalChecksFilter, labels, lockFileMaintenance, automerge, enabled (+9 more)
 
-### Community 70 - "tsconfig.base.json"
-Cohesion: 0.20
-Nodes (7): exclude, extends, include, extends, files, include, references
-
-### Community 71 - "common.dto.ts"
-Cohesion: 0.17
-Nodes (12): PaginationPage, Min, SortDirection, Asc, Desc, WebScheme, Http, Https (+4 more)
+### Community 70 - "DatabaseService"
+Cohesion: 0.14
+Nodes (7): API (`apps/api`), createPrismaAdapter(), DatabaseService, DB, mockAdapterOptions, toNumberOrNull(), API (`apps/api`)
 
 ### Community 72 - "use-item-events.spec.ts"
 Cohesion: 0.22
 Nodes (4): @testing-library/react@16.3.3, Listener, Store, @testing-library/react
 
 ### Community 73 - "tsconfig.base.json"
-Cohesion: 0.22
-Nodes (8): compilerOptions, esModuleInterop, noImplicitAny, noUnusedLocals, outDir, extends, include, references
+Cohesion: 0.13
+Nodes (12): compilerOptions, esModuleInterop, noImplicitAny, noUnusedLocals, outDir, extends, include, references (+4 more)
 
-### Community 74 - "NodeEnv"
-Cohesion: 0.50
-Nodes (4): NodeEnv, Development, Production, Test
+### Community 74 - "item-events-worker.ts"
+Cohesion: 0.27
+Nodes (8): ITEM_EVENT_NAMES, nextConnectionStatus(), RECONNECT_ATTEMPTS_BEFORE_STALE, EventSourceLike, InboundMessage, ItemEventsHub, SharedWorkerConnectEvent, SharedWorkerScope
 
 ### Community 75 - "api/package.json"
 Cohesion: 0.06
-Nodes (43): dependencies, class-transformer@^0.5.1, class-validator@^0.15.1, dotenv@^18.0.10, dotenv-expand@^12.0.3, @fastify/multipart@^10.1.9, @fastify/static@^10.1.12, ioredis@^6.1.1 (+35 more)
+Nodes (42): dependencies, bullmq@^6.7.12, class-transformer@^0.5.1, class-validator@^0.15.1, dotenv@^18.0.10, dotenv-expand@^12.0.3, @fastify/multipart@^10.1.9, @fastify/static@^10.1.12 (+34 more)
 
 ### Community 77 - "options"
 Cohesion: 0.25
@@ -875,33 +877,37 @@ Nodes (4): React Router 7 — Keep ALL scripts, Redundant npm Scripts After Impo
 Cohesion: 0.40
 Nodes (4): exclude, extends, include, references
 
-### Community 184 - "LogLevel"
-Cohesion: 0.29
-Nodes (7): LogLevel, Debug, Error, Fatal, Info, Trace, Warn
+### Community 184 - "openItemEventsTransport"
+Cohesion: 0.24
+Nodes (5): openInert(), openItemEventsTransport(), fallBackToDirect(), tryOpenDirect(), tryOpenShared()
 
 ### Community 197 - "ItemService"
 Cohesion: 0.12
-Nodes (9): 3. Architecture Decisions, bullmq@^6.7.12, CreateItemInput, ItemModule, ItemsProcessor, ItemService, buildService(), 3. Architecture Decisions (+1 more)
+Nodes (8): 3. Architecture Decisions, Contract & API client (`libs/api-client`), ItemModule, ItemsProcessor, ItemService, buildService(), 3. Architecture Decisions, Contract & API client (`libs/api-client`)
+
+### Community 199 - "createItemEventsHub"
+Cohesion: 0.67
+Nodes (5): createItemEventsHub(), broadcast(), ensureStream(), setStatus(), teardownIfIdle()
 
 ## Knowledge Gaps
 - **31 isolated node(s):** `Debug`, `Error`, `Fatal`, `Info`, `Trace` (+26 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1398 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **39 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1397 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **40 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `openItemEventsTransport()` connect `item-events-transport.ts` to `item-list.tsx`, `ItemService`?**
-  _High betweenness centrality (0.045) - this node is a cross-community bridge._
+- **Why does `openItemEventsTransport()` connect `openItemEventsTransport` to `item-list.tsx`, `item-events-transport.ts`, `ItemService`?**
+  _High betweenness centrality (0.033) - this node is a cross-community bridge._
 - **What connects `Debug`, `Error`, `Fatal` to the rest of the system?**
   _31 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Infra Plan & Deploy Docs` be split into smaller, more focused modules?**
   _Cohesion score 0.0653061224489796 - nodes in this community are weakly interconnected._
-- **Why does `3. Architecture Decisions` connect `ItemService` to `Project: H3 Zoom Test`, `item-events-transport.ts`, `Multipart File Upload Interceptor`?**
-  _High betweenness centrality (0.025) - this node is a cross-community bridge._
-- **Should `item-events-transport.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.06289308176100629 - nodes in this community are weakly interconnected._
-- **Why does `prisma` connect `package.json` to `api/package.json`?**
-  _High betweenness centrality (0.024) - this node is a cross-community bridge._
+- **Why does `3. Architecture Decisions` connect `ItemService` to `openItemEventsTransport`, `Project: H3 Zoom Test`, `Multipart File Upload Interceptor`?**
+  _High betweenness centrality (0.019) - this node is a cross-community bridge._
+- **Should `common.dto.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.06765327695560254 - nodes in this community are weakly interconnected._
+- **Why does `FileService` connect `Multipart File Upload Interceptor` to `ItemService`, `Health Check Controller`?**
+  _High betweenness centrality (0.019) - this node is a cross-community bridge._
 - **Should `API Client Nx Targets` be split into smaller, more focused modules?**
   _Cohesion score 0.06386554621848739 - nodes in this community are weakly interconnected._

@@ -1,7 +1,6 @@
 {
   "1": "Infra Plan & Deploy Docs",
   "2": "API Config & Constants",
-  "3": "SSE Item Events Transport",
   "4": "API Client Nx Targets",
   "6": "Multipart File Upload Interceptor",
   "7": "Health Check Controller",
@@ -25,7 +24,6 @@
   "37": "API Build Target",
   "39": "API Serve Targets",
   "41": "Web Spec TS Config",
-  "42": "Compose Postgres Service",
   "43": "API Client Spec TS Config",
   "44": "SWC Jest Configs",
   "46": "API Serve Configurations",

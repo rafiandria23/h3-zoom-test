@@ -16,5 +16,7 @@ import { ItemsProcessor } from './item.processor';
   ],
   controllers: [ItemController],
   providers: [ItemService, ItemsProcessor],
+  // The `items` queue, for the readiness probe's Redis round trip.
+  exports: [BullModule],
 })
 export class ItemModule {}

@@ -1,6 +1,9 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 
+import { getQueueToken } from '@nestjs/bullmq';
+
 import { CommonService } from '../modules/common';
+import { DatabaseService } from '../modules/database/database.service';
 
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -11,7 +14,12 @@ describe('AppController', () => {
   beforeAll(async () => {
     app = await Test.createTestingModule({
       controllers: [AppController],
-      providers: [AppService, CommonService],
+      providers: [
+        AppService,
+        CommonService,
+        { provide: DatabaseService, useValue: {} },
+        { provide: getQueueToken('items'), useValue: {} },
+      ],
     }).compile();
   });
 

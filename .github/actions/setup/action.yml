@@ -27,7 +27,7 @@ runs:
         set -euo pipefail
         echo 'COREPACK_ENABLE_DOWNLOAD_PROMPT=0' >> "$GITHUB_ENV"
         export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-        npm install --global --no-audit --no-fund corepack@0.36.0
+        npm install --global --ignore-scripts --no-audit --no-fund corepack@0.36.0
         corepack enable
         echo "node $(node --version) · corepack $(corepack --version) · yarn $(yarn --version)"
 

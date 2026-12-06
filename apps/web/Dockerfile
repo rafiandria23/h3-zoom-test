@@ -13,7 +13,7 @@ ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 # Node >= 25 no longer bundles Corepack: pin it exactly, as the CI setup action
 # does. Yarn itself is resolved from package.json#packageManager on first use
 # (nx prune copies that field into the pruned manifest for prod-deps).
-RUN npm install --global --no-audit --no-fund --no-update-notifier corepack@0.36.0 \
+RUN npm install --global --ignore-scripts --no-audit --no-fund --no-update-notifier corepack@0.36.0 \
  && corepack enable
 WORKDIR /app
 

@@ -9,9 +9,8 @@
 FROM node:26-alpine AS base
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 # Node >= 25 no longer bundles Corepack: pin it exactly, as the CI setup action
-# does. Yarn itself is resolved from package.json#packageManager on first use
-# (nx prune copies that field into the pruned manifest for prod-deps).
-RUN npm install --global --no-audit --no-fund --no-update-notifier corepack@0.36.0 \
+# does. Yarn itself is resolved from package.json#packageManager on first use.
+RUN npm install --global --ignore-scripts --no-audit --no-fund --no-update-notifier corepack@0.36.0 \
  && corepack enable
 WORKDIR /app
 
@@ -22,6 +21,10 @@ RUN --mount=type=cache,target=/root/.yarn/berry/cache,sharing=locked \
     yarn install --immutable
 
 # ---- build: bundle main.js, then prune the lockfile to prod deps -----------
+# The prune target writes no packageManager field, without which Corepack
+# would install prod-deps with Yarn 1: that can't read this Yarn 4 lockfile,
+# re-resolves every range from the registry, and runs install scripts. Copy
+# the workspace's pin into the pruned manifest.
 FROM deps AS build
 ENV NX_DAEMON=false \
     NX_NO_CLOUD=true \
@@ -33,15 +36,19 @@ RUN --mount=type=cache,target=/app/.nx/cache,sharing=locked \
     DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=build DB_PASSWORD=build DB_NAME=build \
       yarn nx run @rafiandria23/h3-zoom-test-api:prisma -- generate \
  && yarn nx build @rafiandria23/h3-zoom-test-api \
- && yarn nx run @rafiandria23/h3-zoom-test-api:prune
+ && yarn nx run @rafiandria23/h3-zoom-test-api:prune \
+ && node -e "const f='apps/api/dist/package.json', p=require('./'+f); p.packageManager=require('./package.json').packageManager; require('fs').writeFileSync(f, JSON.stringify(p, null, 2)+'\\n')"
 
 # ---- prod-deps: install only what the pruned lockfile lists ---------------
 FROM base AS prod-deps
-COPY --from=build /app/.yarnrc.yml ./
-COPY --from=build /app/apps/api/dist/package.json /app/apps/api/dist/yarn.lock ./
-# Not --immutable: `nx prune` regenerates this lockfile, Yarn normalizes it once.
+COPY --from=build /app/.yarnrc.yml /app/apps/api/dist/package.json /app/apps/api/dist/yarn.lock ./
+# Yarn 4 with the workspace .yarnrc.yml (node-modules linker, no dependency
+# install scripts). The pruned lockfile writes the app's own entry with bare
+# ranges; update-lockfile only adds their `npm:` protocol (no resolution or
+# checksum changes), then the install is held to the lockfile.
 RUN --mount=type=cache,target=/root/.yarn/berry/cache,sharing=locked \
-    yarn install
+    yarn install --mode=update-lockfile \
+ && yarn install --immutable
 
 # ---- runtime: alpine + prod node_modules + the bundle, nothing else --------
 FROM node:26-alpine AS runtime

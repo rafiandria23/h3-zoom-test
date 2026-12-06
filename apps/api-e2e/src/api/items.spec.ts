@@ -367,4 +367,26 @@ describe('GET /api/v1/items/events (SSE)', () => {
     ).toBe(true);
     expect(framesFor(resumed.frames, id)).toEqual([processed]);
   });
+
+  it('streams item_submitted as soon as the item is queued, before processing ends', async () => {
+    let id = '';
+
+    // Processing takes at least 2 s, so a stream that only woke on completed
+    // jobs could not deliver item_submitted on its own.
+    const { frames } = await collectSse(
+      (got) => framesFor(got, id).some((f) => f.event === 'item_submitted'),
+      {},
+      async () => {
+        ({ id } = await submit({
+          content_type: 'text',
+          label: uniqueLabel('sse-submitted'),
+          value: 'v',
+        }));
+      },
+    );
+
+    expect(framesFor(frames, id).map((f) => f.event)).toEqual([
+      'item_submitted',
+    ]);
+  });
 });

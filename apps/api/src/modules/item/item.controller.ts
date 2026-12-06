@@ -117,7 +117,7 @@ export class ItemController {
         map((row) => row.message),
       );
 
-    // Drain the backlog, then again on every cross-instance "processed" tick.
+    // Drain the backlog, then again on every cross-instance queued/processed tick.
     // The ticks are subscribed before the first drain starts, so a tick that
     // lands during the backlog replay is queued, not lost. `concatMap` runs one
     // drain at a time: two concurrent drains would read the same cursor and

@@ -314,6 +314,17 @@ describe('ItemService lifecycle', () => {
     expect(tick).toHaveBeenCalledTimes(2);
   });
 
+  it('also ticks when a job is queued, so item_submitted streams live', async () => {
+    const { service, handlers } = buildService();
+    await service.onModuleInit();
+    const tick = jest.fn();
+    service.processedEvents.subscribe(tick);
+
+    handlers['waiting']();
+
+    expect(tick).toHaveBeenCalledTimes(1);
+  });
+
   it('logs QueueEvents errors instead of crashing', async () => {
     const error = jest
       .spyOn(Logger.prototype, 'error')

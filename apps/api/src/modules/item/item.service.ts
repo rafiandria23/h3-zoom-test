@@ -25,11 +25,13 @@ import type { CreateItemInput, ListItemsQueryDto } from './item.dto';
 export class ItemService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ItemService.name);
 
-  // Redis-backed notification that *some* `items` job finished, on every API
-  // instance regardless of which one ran the worker.
+  // Redis-backed notification that *some* `items` job was queued or finished,
+  // on every API instance regardless of which one took the request or ran the
+  // worker.
   private itemsQueueEvents!: QueueEvents;
 
-  // Fan-out "an item was processed" tick to every open SSE stream.
+  // Fan-out "new events may exist" tick to every open SSE stream.
+  // TODO(refactor): rename processedTick/processedEvents (they also tick on submit).
   private readonly processedTick = new Subject<void>();
 
   constructor(
@@ -44,6 +46,9 @@ export class ItemService implements OnModuleInit, OnModuleDestroy {
       connection: redisConnectionOptions(this.config),
     });
 
+    // A queued job follows a committed `item_submitted` row; a completed one
+    // follows its `item_processed` row. Either way, streams should drain.
+    this.itemsQueueEvents.on('waiting', () => this.processedTick.next());
     this.itemsQueueEvents.on('completed', () => this.processedTick.next());
     this.itemsQueueEvents.on('error', (err) =>
       this.logger.error('items QueueEvents error', err),
@@ -57,7 +62,7 @@ export class ItemService implements OnModuleInit, OnModuleDestroy {
     await this.itemsQueueEvents?.close();
   }
 
-  /** Emits once whenever any `items` job completes, on this instance. */
+  /** Emits whenever any `items` job is queued or completes, on any instance. */
   public get processedEvents(): Observable<void> {
     return this.processedTick.asObservable();
   }

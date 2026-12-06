@@ -12,13 +12,22 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue, QueueEvents } from 'bullmq';
 import { Observable, Subject } from 'rxjs';
 
-import { CommonService, SSE_EVENT_REPLAY_PAGE_SIZE } from '../common';
+import {
+  CommonService,
+  SSE_EVENT_REPLAY_PAGE_SIZE,
+  withTimeout,
+} from '../common';
 import { EventType } from '../../generated/prisma/enums';
 import type { Event, Item, Prisma } from '../../generated/prisma/client';
 import { redisConnectionOptions } from '../../configs';
 import { DatabaseService } from '../database/database.service';
 
-import { ITEM_FAILURE_REASON, ITEM_PROCESS_JOB_OPTIONS } from './item.constant';
+import {
+  ITEM_FAILURE_REASON,
+  ITEM_PROCESS_JOB_OPTIONS,
+  REDIS_CLOSE_TIMEOUT_MS,
+  REDIS_READY_TIMEOUT_MS,
+} from './item.constant';
 import {
   type CreateItemInput,
   ItemStatus,
@@ -59,12 +68,26 @@ export class ItemService implements OnModuleInit, OnModuleDestroy {
       this.logger.error('items QueueEvents error', err),
     );
 
-    await this.itemsQueueEvents.waitUntilReady();
+    const host = this.config.getOrThrow<string>('redis.host');
+    const port = this.config.getOrThrow<number>('redis.port');
+    await withTimeout(
+      this.itemsQueueEvents.waitUntilReady(),
+      REDIS_READY_TIMEOUT_MS,
+      `Redis at ${host}:${port} was not ready within ${REDIS_READY_TIMEOUT_MS} ms: check REDIS_HOST, REDIS_PORT, REDIS_TLS and the credentials`,
+    );
   }
 
   public async onModuleDestroy() {
     this.eventTick.complete();
-    await this.itemsQueueEvents?.close();
+    if (!this.itemsQueueEvents) {
+      return;
+    }
+
+    await withTimeout(
+      this.itemsQueueEvents.close(),
+      REDIS_CLOSE_TIMEOUT_MS,
+      `closing QueueEvents took over ${REDIS_CLOSE_TIMEOUT_MS} ms`,
+    ).catch((err: unknown) => this.logger.warn(`Shutdown: ${err}`));
   }
 
   /** Emits whenever any `items` job is queued or completes, on any instance. */

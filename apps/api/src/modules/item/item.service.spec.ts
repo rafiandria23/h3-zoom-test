@@ -16,7 +16,12 @@ import { EventType } from '../../generated/prisma/enums';
 import type { Event, Item } from '../../generated/prisma/client';
 import type { DatabaseService } from '../database/database.service';
 
-import { ITEM_FAILURE_REASON, ITEM_PROCESS_JOB_OPTIONS } from './item.constant';
+import {
+  ITEM_FAILURE_REASON,
+  ITEM_PROCESS_JOB_OPTIONS,
+  REDIS_CLOSE_TIMEOUT_MS,
+  REDIS_READY_TIMEOUT_MS,
+} from './item.constant';
 import { ItemSortField, type ListItemsQueryDto } from './item.dto';
 import { ItemService } from './item.service';
 
@@ -363,6 +368,48 @@ describe('ItemService lifecycle', () => {
     handlers['error'](err);
 
     expect(error).toHaveBeenCalledWith('items QueueEvents error', err);
+  });
+
+  it('fails startup with the Redis address when QueueEvents never gets ready', async () => {
+    jest.useFakeTimers();
+    const { service, queueEvents } = buildService();
+    queueEvents.waitUntilReady.mockReturnValueOnce(
+      new Promise(() => undefined),
+    );
+
+    const init = service.onModuleInit();
+    const settled = expect(init).rejects.toThrow(
+      `Redis at 127.0.0.1:6379 was not ready within ${REDIS_READY_TIMEOUT_MS} ms`,
+    );
+    await jest.advanceTimersByTimeAsync(REDIS_READY_TIMEOUT_MS);
+
+    await settled;
+    jest.useRealTimers();
+  });
+
+  it('does not wait on a QueueEvents close that hangs', async () => {
+    jest.useFakeTimers();
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    const { service, queueEvents } = buildService();
+    await service.onModuleInit();
+    queueEvents.close.mockReturnValueOnce(new Promise(() => undefined));
+
+    const destroy = service.onModuleDestroy();
+    await jest.advanceTimersByTimeAsync(REDIS_CLOSE_TIMEOUT_MS);
+
+    await expect(destroy).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(
+      `Shutdown: Error: closing QueueEvents took over ${REDIS_CLOSE_TIMEOUT_MS} ms`,
+    );
+    jest.useRealTimers();
+  });
+
+  it('shuts down cleanly when startup never created QueueEvents', async () => {
+    const { service } = buildService();
+
+    await expect(service.onModuleDestroy()).resolves.toBeUndefined();
   });
 
   it('completes open streams and closes QueueEvents on destroy', async () => {

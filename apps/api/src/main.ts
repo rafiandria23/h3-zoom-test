@@ -67,4 +67,9 @@ async function bootstrap() {
   Logger.log(`🚀 H3 Zoom Test API is running on: http://${apiHost}:${apiPort}`);
 }
 
-bootstrap();
+// A failed startup (e.g. Redis never became ready) exits non-zero, so the
+// container restarts with the error in its log instead of hanging.
+bootstrap().catch((err: unknown) => {
+  Logger.error(err, 'Bootstrap');
+  process.exit(1);
+});

@@ -8,10 +8,21 @@ const submitTrigger = jest
 const uploadFile = jest.fn().mockResolvedValue(undefined);
 const resetUpload = jest.fn();
 
+// Mutable hook state, set per test and read on every render.
+const IDLE_SUBMIT = { isLoading: false, isSuccess: false, isError: false };
+const IDLE_UPLOAD = {
+  progress: 0,
+  isUploading: false,
+  isSuccess: false,
+  isError: false,
+};
+const mockSubmitState = { ...IDLE_SUBMIT };
+const mockUploadState = { ...IDLE_UPLOAD };
+
 jest.mock('@rafiandria23/h3-zoom-test-api-client', () => ({
   useItemControllerSubmitMutation: jest.fn(() => [
     submitTrigger,
-    { isLoading: false, isSuccess: false, isError: false },
+    mockSubmitState,
   ]),
 }));
 
@@ -19,10 +30,7 @@ jest.mock('../hooks/use-item-upload', () => ({
   useItemUpload: jest.fn(() => ({
     upload: uploadFile,
     reset: resetUpload,
-    progress: 0,
-    isUploading: false,
-    isSuccess: false,
-    isError: false,
+    ...mockUploadState,
   })),
 }));
 
@@ -69,6 +77,8 @@ beforeAll(() => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  Object.assign(mockSubmitState, IDLE_SUBMIT);
+  Object.assign(mockUploadState, IDLE_UPLOAD);
 });
 
 function renderForm() {
@@ -93,6 +103,22 @@ function selectContentType(letter: string) {
   trigger.focus();
   fireEvent.keyDown(trigger, { key: letter });
 }
+
+const fillLabel = (value: string) =>
+  fireEvent.change(screen.getByPlaceholderText('Quarterly report'), {
+    target: { value },
+  });
+
+const getDropzone = () =>
+  screen.getByRole('button', {
+    name: /drag and drop, or activate to browse/i,
+  });
+
+const getFileInput = () =>
+  document.querySelector('input[type="file"]') as HTMLInputElement;
+
+const labelValue = () =>
+  (screen.getByPlaceholderText('Quarterly report') as HTMLInputElement).value;
 
 describe('ItemForm', () => {
   it('marks Label and Value as required', () => {
@@ -182,5 +208,221 @@ describe('ItemForm', () => {
         contentType: 'file',
       });
     });
+  });
+
+  it('submits long text as a string', async () => {
+    renderForm();
+    selectContentType('l');
+
+    fillLabel('Essay');
+    fireEvent.change(
+      await screen.findByPlaceholderText('A longer piece of text'),
+      { target: { value: 'many words' } },
+    );
+    fireEvent.submit(getForm());
+
+    await waitFor(() => {
+      expect(submitTrigger).toHaveBeenCalledWith({
+        submitItemDto: {
+          content_type: 'long_text',
+          label: 'Essay',
+          value: 'many words',
+        },
+      });
+    });
+  });
+
+  it('coerces a numeric value to a number on submit', async () => {
+    renderForm();
+    selectContentType('n');
+
+    fillLabel('Answer');
+    fireEvent.change(await screen.findByPlaceholderText('42'), {
+      target: { value: '42.5' },
+    });
+    fireEvent.submit(getForm());
+
+    await waitFor(() => {
+      expect(submitTrigger).toHaveBeenCalledWith({
+        submitItemDto: {
+          content_type: 'numeric',
+          label: 'Answer',
+          value: 42.5,
+        },
+      });
+    });
+  });
+
+  it('requires a number for numeric content', async () => {
+    renderForm();
+    selectContentType('n');
+
+    fillLabel('Answer');
+    fireEvent.submit(getForm());
+
+    expect(await screen.findByText('Value must be a number.')).toBeTruthy();
+    expect(submitTrigger).not.toHaveBeenCalled();
+  });
+
+  it('requires a file for file content', async () => {
+    renderForm();
+    selectContentType('f');
+
+    fillLabel('A file');
+    fireEvent.submit(getForm());
+
+    expect(await screen.findByText('Choose a file to upload.')).toBeTruthy();
+    expect(uploadFile).not.toHaveBeenCalled();
+  });
+
+  it('clears the value and upload state when the content type changes', async () => {
+    renderForm();
+
+    fireEvent.change(screen.getByPlaceholderText('Some text'), {
+      target: { value: 'stale' },
+    });
+    selectContentType('l');
+
+    const textarea = (await screen.findByPlaceholderText(
+      'A longer piece of text',
+    )) as HTMLTextAreaElement;
+    expect(textarea.value).toBe('');
+    expect(resetUpload).toHaveBeenCalled();
+  });
+
+  it('opens the file picker on click and on Enter/Space, but not other keys', async () => {
+    renderForm();
+    selectContentType('f');
+    await screen.findByText('Drag & drop a file here');
+    const click = jest.spyOn(getFileInput(), 'click');
+
+    fireEvent.click(getDropzone());
+    fireEvent.keyDown(getDropzone(), { key: 'Enter' });
+    fireEvent.keyDown(getDropzone(), { key: ' ' });
+    fireEvent.keyDown(getDropzone(), { key: 'a' });
+
+    expect(click).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    [500, '500 B'],
+    [2048, '2.0 KB'],
+    [3 * 1024 * 1024, '3.0 MB'],
+  ])('shows a browsed %i-byte file as %s', async (bytes, label) => {
+    renderForm();
+    selectContentType('f');
+    await screen.findByText('Drag & drop a file here');
+
+    const file = new File([new Uint8Array(bytes)], 'data.bin');
+    fireEvent.change(getFileInput(), { target: { files: [file] } });
+
+    expect(await screen.findByText('data.bin')).toBeTruthy();
+    expect(screen.getByText(label)).toBeTruthy();
+  });
+
+  it('clears the drag highlight when the drag leaves', async () => {
+    renderForm();
+    selectContentType('f');
+    await screen.findByText('Drag & drop a file here');
+
+    fireEvent.dragOver(getDropzone());
+    expect(getDropzone().getAttribute('data-dragging')).toBe('true');
+    fireEvent.dragLeave(getDropzone());
+    expect(getDropzone().getAttribute('data-dragging')).toBe('false');
+  });
+
+  it('while uploading: shows progress, disables submit, and ignores drops and clicks', async () => {
+    Object.assign(mockUploadState, { isUploading: true, progress: 40 });
+    renderForm();
+    selectContentType('f');
+
+    expect(await screen.findByText('Uploading… 40%')).toBeTruthy();
+    expect(
+      (screen.getByRole('button', { name: /uploading/i }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+
+    const click = jest.spyOn(getFileInput(), 'click');
+    fireEvent.click(getDropzone());
+    fireEvent.dragOver(getDropzone());
+    fireEvent.drop(getDropzone(), {
+      dataTransfer: { files: [new File(['x'], 'late.txt')] },
+    });
+
+    expect(click).not.toHaveBeenCalled();
+    expect(getDropzone().getAttribute('data-dragging')).toBe('false');
+    expect(screen.queryByText('late.txt')).toBeNull();
+  });
+
+  it.each([
+    ['submit', mockSubmitState],
+    ['upload', mockUploadState],
+  ])('shows the failure callout when the %s fails', (_, state) => {
+    Object.assign(state, { isError: true, isSuccess: true });
+    renderForm();
+
+    expect(screen.getByText('Failed to submit item. Try again.')).toBeTruthy();
+    expect(screen.queryByText('Item submitted for processing.')).toBeNull();
+  });
+
+  it.each([
+    ['submit', mockSubmitState],
+    ['upload', mockUploadState],
+  ])('shows the success callout when the %s succeeds', (_, state) => {
+    Object.assign(state, { isSuccess: true });
+    renderForm();
+
+    expect(screen.getByText('Item submitted for processing.')).toBeTruthy();
+  });
+
+  it('resets the inputs after a successful JSON submit', async () => {
+    renderForm();
+
+    fillLabel('My label');
+    fireEvent.change(screen.getByPlaceholderText('Some text'), {
+      target: { value: 'hello' },
+    });
+    fireEvent.submit(getForm());
+
+    await waitFor(() => expect(labelValue()).toBe(''));
+  });
+
+  it('keeps the inputs when the JSON submit fails', async () => {
+    submitTrigger.mockReturnValueOnce({
+      unwrap: () => Promise.reject(new Error('500')),
+    });
+    renderForm();
+
+    fillLabel('My label');
+    fireEvent.change(screen.getByPlaceholderText('Some text'), {
+      target: { value: 'hello' },
+    });
+    fireEvent.submit(getForm());
+
+    await waitFor(() => expect(submitTrigger).toHaveBeenCalled());
+    expect(labelValue()).toBe('My label');
+  });
+
+  it.each([
+    ['clears the inputs but stays on File after an upload', 'resolve', ''],
+    ['keeps the inputs when an upload fails', 'reject', 'A file'],
+  ])('%s', async (_, outcome, expectedLabel) => {
+    if (outcome === 'reject') {
+      uploadFile.mockRejectedValueOnce(new Error('network'));
+    }
+    renderForm();
+    selectContentType('f');
+    await screen.findByText('Drag & drop a file here');
+
+    fillLabel('A file');
+    fireEvent.drop(getDropzone(), {
+      dataTransfer: { files: [new File(['x'], 'notes.txt')] },
+    });
+    await screen.findByText('notes.txt');
+    fireEvent.submit(getForm());
+
+    await waitFor(() => expect(uploadFile).toHaveBeenCalled());
+    await waitFor(() => expect(labelValue()).toBe(expectedLabel));
+    expect(getDropzone()).toBeTruthy();
   });
 });

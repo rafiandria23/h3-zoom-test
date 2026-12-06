@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { Theme } from '@radix-ui/themes';
 import type { ItemListEntryDto } from '@rafiandria23/h3-zoom-test-api-client';
 
@@ -68,11 +68,17 @@ jest.mock('../hooks/use-item-events', () => ({
   useItemEvents: jest.fn(() => ({ status: 'live' })),
 }));
 
+const mockDispatch = jest.fn();
 jest.mock('react-redux', () => ({
-  useDispatch: () => jest.fn(),
+  useDispatch: () => mockDispatch,
 }));
 
+import { itemListApi } from '@rafiandria23/h3-zoom-test-api-client';
+
+import { useItemEvents } from '../hooks/use-item-events';
 import { ItemList } from './item-list';
+
+const mockUseItemEvents = useItemEvents as jest.Mock;
 
 beforeAll(() => {
   class ResizeObserverStub {
@@ -133,6 +139,8 @@ function renderList() {
 
 beforeEach(() => {
   fetchNextPage.mockClear();
+  mockDispatch.mockClear();
+  mockUseItemEvents.mockReturnValue({ status: 'live' });
   setHook({
     data: { pages: [{ data: [] }] },
     isLoading: false,
@@ -225,5 +233,96 @@ describe('ItemList', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Label a/i }));
     expect(screen.getByText('Content type')).toBeTruthy();
+  });
+
+  it('collapses an expanded row on a second click', () => {
+    setHook({ data: { pages: [{ data: [row('a')] }] } });
+    renderList();
+    const toggle = screen.getByRole('button', { name: /Label a/i });
+
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+
+    expect(screen.queryByText('Content type')).toBeNull();
+  });
+
+  it('shows a loader and no empty state while the first page loads', () => {
+    setHook({ data: undefined, isLoading: true });
+    renderList();
+
+    expect(screen.getByText(/Loading items/i)).toBeTruthy();
+    expect(screen.queryByText(/No items yet/i)).toBeNull();
+  });
+
+  it('shows an error callout and no empty state when loading fails', () => {
+    setHook({ data: undefined, isError: true });
+    renderList();
+
+    expect(screen.getByText('Failed to load items.')).toBeTruthy();
+    expect(screen.queryByText(/No items yet/i)).toBeNull();
+  });
+
+  it.each([
+    ['live', 'Live'],
+    ['connecting', 'Connecting…'],
+    ['reconnecting', 'Reconnecting…'],
+    ['stale', 'Polling'],
+  ])('labels the %s stream status as "%s"', (status, label) => {
+    mockUseItemEvents.mockReturnValue({ status });
+    renderList();
+
+    expect(screen.getByText(label)).toBeTruthy();
+  });
+
+  describe('fallback polling', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('refetches the items tag every 30 s while the stream is not live', () => {
+      mockUseItemEvents.mockReturnValue({ status: 'stale' });
+      const { unmount } = renderList();
+
+      act(() => {
+        jest.advanceTimersByTime(30000 * 2);
+      });
+      expect(mockDispatch).toHaveBeenCalledTimes(2);
+      expect(itemListApi.util.invalidateTags).toHaveBeenCalledWith(['items']);
+
+      unmount();
+      act(() => {
+        jest.advanceTimersByTime(30000);
+      });
+      expect(mockDispatch).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not poll while the stream is live', () => {
+      renderList();
+
+      act(() => {
+        jest.advanceTimersByTime(30000 * 2);
+      });
+      expect(mockDispatch).not.toHaveBeenCalled();
+    });
+
+    it('stops polling once the stream comes back live', () => {
+      mockUseItemEvents.mockReturnValue({ status: 'reconnecting' });
+      const { rerender } = renderList();
+
+      mockUseItemEvents.mockReturnValue({ status: 'live' });
+      rerender(
+        <Theme>
+          <ItemList />
+        </Theme>,
+      );
+      act(() => {
+        jest.advanceTimersByTime(30000 * 2);
+      });
+      expect(mockDispatch).not.toHaveBeenCalled();
+    });
   });
 });

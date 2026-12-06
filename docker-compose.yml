@@ -27,12 +27,21 @@ services:
     container_name: h3-zoom-test-redis
     restart: unless-stopped
     image: redis:7-alpine
+    # Loopback only: the host needs it for a direct API run, nothing else does.
     ports:
-      - '${REDIS_PORT:-6379}:6379'
+      - '127.0.0.1:${REDIS_PORT:-6379}:6379'
     volumes:
       - ./docker/volumes/redis:/data
+    environment:
+      # Read by the healthcheck's redis-cli (REDISCLI_AUTH is its password).
+      REDIS_USER: ${REDIS_USER:-rafiandria23}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:-rafiandria23}
     command:
       - redis-server
+      # The built-in passwordless `default` user would let anyone in.
+      - --user
+      - default
+      - 'off'
       - --user
       - ${REDIS_USER:-rafiandria23}
       - 'on'
@@ -41,7 +50,7 @@ services:
       - '&*'
       - '+@all'
     healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
+      test: ['CMD-SHELL', 'redis-cli --user "$$REDIS_USER" ping | grep -q PONG']
       interval: 10s
       timeout: 5s
       retries: 5

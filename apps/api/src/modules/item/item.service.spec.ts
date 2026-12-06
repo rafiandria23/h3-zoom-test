@@ -405,7 +405,7 @@ describe('ItemService.submitItem', () => {
     expect(itemsQueue.add).toHaveBeenCalledWith(
       'process',
       { itemId: 'item-1' },
-      ITEM_PROCESS_JOB_OPTIONS,
+      { ...ITEM_PROCESS_JOB_OPTIONS, jobId: 'item-1' },
     );
     expect(result).toMatchObject({
       success: true,

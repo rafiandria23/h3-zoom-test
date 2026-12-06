@@ -91,10 +91,11 @@ export class ItemService implements OnModuleInit, OnModuleDestroy {
     });
 
     try {
+      // The item id as job id: Redis refuses a second job for the same item.
       await this.itemsQueue.add(
         'process',
         { itemId: item.id },
-        ITEM_PROCESS_JOB_OPTIONS,
+        { ...ITEM_PROCESS_JOB_OPTIONS, jobId: item.id },
       );
     } catch (err) {
       // With no job the item would show `pending` forever: hide it (soft

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { Job } from 'bullmq';
 
 import { ItemsProcessor } from './item.processor';
@@ -28,5 +29,56 @@ describe('ItemsProcessor', () => {
         itemId: string;
       }>),
     ).rejects.toThrow('not found');
+  });
+
+  describe('onFailed', () => {
+    const processor = new ItemsProcessor({} as ItemService);
+    const err = new Error('db down');
+    const job = (attemptsMade: number) =>
+      ({
+        data: { itemId: 'item-1' },
+        opts: { attempts: 3 },
+        attemptsMade,
+      }) as Job<{ itemId: string }>;
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it('warns while retries remain', () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+
+      processor.onFailed(job(1), err);
+
+      expect(warn).toHaveBeenCalledWith(
+        'Processing item item-1 failed (attempt 1/3): db down',
+      );
+    });
+
+    it('logs an error once the last attempt fails', () => {
+      const error = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+
+      processor.onFailed(job(3), err);
+
+      expect(error).toHaveBeenCalledWith(
+        'Processing item item-1 failed (attempt 3/3): db down',
+        err.stack,
+      );
+    });
+
+    it('logs an error when BullMQ reports no job', () => {
+      const error = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+
+      processor.onFailed(undefined, err);
+
+      expect(error).toHaveBeenCalledWith(
+        'Processing item (unknown) failed (attempt 1/1): db down',
+        err.stack,
+      );
+    });
   });
 });

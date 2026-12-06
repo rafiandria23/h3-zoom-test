@@ -5,4 +5,9 @@ import type { JobsOptions } from 'bullmq';
 export const ITEM_PROCESS_JOB_OPTIONS: JobsOptions = {
   attempts: 3,
   backoff: { type: 'exponential', delay: 1_000 },
+  // The event log in Postgres is the record; a finished job only costs Redis
+  // memory, so drop it after an hour (or past the newest 1000).
+  removeOnComplete: { age: 3_600, count: 1_000 },
+  // Keep exhausted failures for a week, for inspection.
+  removeOnFail: { age: 7 * 24 * 3_600 },
 };

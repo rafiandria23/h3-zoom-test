@@ -77,3 +77,26 @@ export function validateEnv(
 
   return validated;
 }
+
+// --- timeouts ----------------------------------------------------------------
+
+/**
+ * Settles like `promise`, or rejects with `Error(message)` if `ms` pass first.
+ * The timer is always cleared; `promise` itself keeps running either way.
+ */
+export async function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  message: string,
+): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+  });
+
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

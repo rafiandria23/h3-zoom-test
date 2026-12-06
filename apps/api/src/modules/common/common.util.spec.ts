@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import { resolveEnvFilePaths, validateEnv } from './common.util';
+import { resolveEnvFilePaths, validateEnv, withTimeout } from './common.util';
 
 describe('resolveEnvFilePaths', () => {
   const root = path.resolve(__dirname, '..', '..', '..', '..', '..');
@@ -93,5 +93,39 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ API_PORT: 'abc' })).toThrow(
       /Invalid environment variables/,
     );
+  });
+});
+
+describe('withTimeout', () => {
+  afterEach(() => jest.useRealTimers());
+
+  it('resolves with the value when the promise settles first', async () => {
+    await expect(withTimeout(Promise.resolve(42), 1_000, 'late')).resolves.toBe(
+      42,
+    );
+  });
+
+  it('passes the promise rejection through', async () => {
+    await expect(
+      withTimeout(Promise.reject(new Error('boom')), 1_000, 'late'),
+    ).rejects.toThrow('boom');
+  });
+
+  it('rejects with the message once the time is up', async () => {
+    jest.useFakeTimers();
+    const result = withTimeout(new Promise(() => undefined), 1_000, 'late');
+    const settled = expect(result).rejects.toThrow('late');
+
+    await jest.advanceTimersByTimeAsync(1_000);
+
+    await settled;
+  });
+
+  it('clears its timer when the promise wins', async () => {
+    jest.useFakeTimers();
+
+    await withTimeout(Promise.resolve('ok'), 1_000, 'late');
+
+    expect(jest.getTimerCount()).toBe(0);
   });
 });

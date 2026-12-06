@@ -25,7 +25,7 @@ const config = {
   ],
   // Floor at the current baseline (rounded down): raise it whenever coverage grows.
   coverageThreshold: {
-    global: { statements: 92, branches: 88, functions: 91, lines: 93 },
+    global: { statements: 93, branches: 90, functions: 95, lines: 94 },
   },
   testEnvironment: 'jsdom',
 };

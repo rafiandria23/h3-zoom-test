@@ -55,6 +55,8 @@ Always use the full scoped project name in Nx commands.
 
 - Yarn only. Never `npm`, `npx`, or `pnpm`. The only sanctioned npm call is the pinned Corepack install, in `.github/actions/setup/action.yml` and the `base` stage of both Dockerfiles. Keep the Corepack version identical in all three.
 - Run every task through an **existing** Nx target, whether plugin-inferred or declared in a project's `package.json` `nx.targets`. Check `yarn nx show project <name>` first. Don't call raw `tsc`/`webpack`/`next`/`jest`, and don't add a target that duplicates an inferred one. If a project lacks a target (e.g. `apps/web` has no `typecheck`), say so instead of inventing one.
+- Dependency install scripts never run: `.yarnrc.yml` sets `enableScripts: false`, and the npm Corepack installs pass `--ignore-scripts`. Every current dependency works without its script (prebuilt binaries). A new dependency that needs one is the owner's call, so ask first.
+- The API image's `prod-deps` stage must run Yarn 4 against the pruned lockfile with `--immutable`. The prune target writes no `packageManager`, so the build stage copies it in; without it Corepack falls back to Yarn 1, which ignores the lockfile.
 - Runtime dependencies belong to the owning project's `package.json`. Root `package.json` holds only workspace-wide dev tooling.
 - Nx upgrades go through `yarn nx migrate`, never a bare version bump. Renovate groups them and never automerges. Keep `@nx/*` in lockstep (`yarn constraints --fix`).
 - Keep the NestJS packages in lockstep, and the Prisma CLI and `@prisma/*` on the same version (Renovate groups both).

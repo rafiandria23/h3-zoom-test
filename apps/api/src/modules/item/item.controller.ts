@@ -7,6 +7,7 @@ import {
   Post,
   Query,
   Sse,
+  UseGuards,
   UseInterceptors,
   type MessageEvent,
 } from '@nestjs/common';
@@ -16,7 +17,9 @@ import {
   ApiExcludeEndpoint,
   ApiOperation,
   ApiTags,
+  ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import {
   Observable,
   concatMap,
@@ -54,6 +57,8 @@ export class ItemController {
   constructor(private readonly itemService: ItemService) {}
 
   @Post('/')
+  // Guards run before interceptors: a throttled upload is never stored.
+  @UseGuards(ThrottlerGuard)
   @UseInterceptors(MultipartInterceptor)
   @ApiOperation({
     summary: 'Submit an item for processing',
@@ -63,6 +68,10 @@ export class ItemController {
   @ApiConsumes('application/json', 'multipart/form-data')
   @ApiBody({ type: SubmitItemDto })
   @ApiSuccessResponse(ItemDto, { description: 'The created item.' })
+  @ApiTooManyRequestsResponse({
+    description:
+      'Too many submissions from this client; retry after `Retry-After` seconds.',
+  })
   submit(
     @Body() body: SubmitItemDto,
     @StoredFileDescriptor() storedFile: Partial<StoredFile>,

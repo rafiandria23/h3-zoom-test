@@ -42,6 +42,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many submissions from this client; retry after `Retry-After` seconds."
           }
         },
         "summary": "Submit an item for processing",

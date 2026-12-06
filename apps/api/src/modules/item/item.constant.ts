@@ -11,3 +11,11 @@ export const ITEM_PROCESS_JOB_OPTIONS: JobsOptions = {
   // Keep exhausted failures for a week, for inspection.
   removeOnFail: { age: 7 * 24 * 3_600 },
 };
+
+// Submissions per client IP, counted across every API instance (in Redis).
+// Generous for a person; a wall for a script filling the uploads disk.
+export const ITEM_SUBMIT_THROTTLER = {
+  name: 'default',
+  ttl: 60_000,
+  limit: 60,
+};

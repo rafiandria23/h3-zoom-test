@@ -117,7 +117,8 @@ docker compose up -d postgres redis
 ```
 
 (Or run native PostgreSQL 18 / Redis 7 and make sure the `DB_*` / `REDIS_*` values in
-your env match.)
+your env match. A native Redis with no ACL users needs `REDIS_USER` and `REDIS_PASSWORD`
+set to empty.)
 
 ### 3. Generate the Prisma client and create the schema
 
@@ -188,14 +189,14 @@ docker compose stop postgres redis
 
 The stack in [`docker-compose.yml`](docker-compose.yml) builds and runs everything.
 
-| Service        | Image / build                                | Role                                                                                                 |
-| -------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `postgres`     | `postgres:18-alpine`                         | Database. Data in `./docker/volumes/postgresql`.                                                     |
-| `redis`        | `redis:7-alpine`                             | BullMQ backing store. Data in `./docker/volumes/redis`.                                              |
-| `migrate`      | build `apps/api/Dockerfile` (target `build`) | One‑shot `prisma db push`, then exits. `api` waits for it to finish.                                 |
-| `uploads-init` | `node:26-alpine`                             | One‑shot: makes `./docker/volumes/uploads` writable by the api's `node` user (uid 1000), then exits. |
-| `api`          | build `apps/api/Dockerfile`                  | NestJS API + BullMQ worker. Uploads persisted to `./docker/volumes/uploads`.                         |
-| `web`          | build `apps/web/Dockerfile`                  | Next.js standalone server.                                                                           |
+| Service        | Image / build                                | Role                                                                                                                                                        |
+| -------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `postgres`     | `postgres:18-alpine`                         | Database. Data in `./docker/volumes/postgresql`.                                                                                                            |
+| `redis`        | `redis:7-alpine`                             | BullMQ backing store. Data in `./docker/volumes/redis`. Only `REDIS_USER` can log in (the passwordless `default` user is off); published on 127.0.0.1 only. |
+| `migrate`      | build `apps/api/Dockerfile` (target `build`) | One‑shot `prisma db push`, then exits. `api` waits for it to finish.                                                                                        |
+| `uploads-init` | `node:26-alpine`                             | One‑shot: makes `./docker/volumes/uploads` writable by the api's `node` user (uid 1000), then exits.                                                        |
+| `api`          | build `apps/api/Dockerfile`                  | NestJS API + BullMQ worker. Uploads persisted to `./docker/volumes/uploads`. Healthy once `/api/v1/ready` passes.                                           |
+| `web`          | build `apps/web/Dockerfile`                  | Next.js standalone server.                                                                                                                                  |
 
 Startup order is enforced with health checks and `depends_on`:
 `postgres` + `redis` healthy → `migrate` and `uploads-init` complete → `api` healthy → `web`.
@@ -277,20 +278,22 @@ docker compose up --build migrate
 
 ## Ports & URLs
 
-| What                  | URL                            | Env knob     |
-| --------------------- | ------------------------------ | ------------ |
-| Web app               | <http://127.0.0.1:4000>        | `WEB_PORT`   |
-| API base              | <http://127.0.0.1:3000/api/v1> | `API_PORT`   |
-| API health            | <http://127.0.0.1:3000/api/v1> | —            |
-| Swagger UI (dev only) | <http://127.0.0.1:3000/>       | —            |
-| PostgreSQL            | 127.0.0.1:5432                 | `DB_PORT`    |
-| Redis                 | 127.0.0.1:6379                 | `REDIS_PORT` |
+| What                  | URL                                  | Env knob     |
+| --------------------- | ------------------------------------ | ------------ |
+| Web app               | <http://127.0.0.1:4000>              | `WEB_PORT`   |
+| API base              | <http://127.0.0.1:3000/api/v1>       | `API_PORT`   |
+| API health (liveness) | <http://127.0.0.1:3000/api/v1>       | —            |
+| API readiness         | <http://127.0.0.1:3000/api/v1/ready> | —            |
+| Swagger UI (dev only) | <http://127.0.0.1:3000/>             | —            |
+| PostgreSQL            | 127.0.0.1:5432                       | `DB_PORT`    |
+| Redis                 | 127.0.0.1:6379                       | `REDIS_PORT` |
 
 ### API surface
 
 | Method | Path                   | Description                                                                                                                                       |
 | ------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/v1`              | Health / timestamp.                                                                                                                               |
+| `GET`  | `/api/v1`              | Liveness: health / timestamp. Never touches Postgres or Redis.                                                                                    |
+| `GET`  | `/api/v1/ready`        | Readiness: `503` until Postgres and Redis both answer (2 s budget).                                                                               |
 | `POST` | `/api/v1/items`        | Submit an item (`application/json` or `multipart/form-data` for files). Persists it, emits `item_submitted`, enqueues it on the `items` queue.    |
 | `GET`  | `/api/v1/items`        | Paginated list with processing status (`?page=&size=&sort_by=&sort_direction=`).                                                                  |
 | `GET`  | `/api/v1/items/events` | SSE stream of `item_submitted` / `item_processed` events. Starts at the live tail; resumes after `Last-Event-ID` (send `0` for the full history). |
@@ -368,12 +371,17 @@ The Compose stack is only a local runner; a real deployment reuses the two per�
 equivalents with little change:
 
 - **PostgreSQL → Amazon RDS for PostgreSQL** (or Aurora Serverless v2).
-- **Redis → Amazon ElastiCache for Redis / Valkey.**
+- **Redis → Amazon ElastiCache for Redis / Valkey.** Give the API an RBAC user
+  (`REDIS_USER` / `REDIS_PASSWORD`), set `REDIS_TLS=true` when encryption in transit is
+  on, and use a parameter group with `maxmemory-policy noeviction`: BullMQ requires it,
+  and ElastiCache's default (`volatile-lru`) can evict queued jobs.
 - **API + worker → one container image on ECS Fargate.** The BullMQ worker runs
   in‑process, so a single task definition covers both, and it scales horizontally —
-  the SSE layer already fans "processed" ticks out across instances via Redis
+  the SSE layer already fans "queued" / "processed" ticks out across instances via Redis
   `QueueEvents`. Front it with an ALB (SSE needs the response un‑buffered, so keep it
-  on the ALB rather than API Gateway) and CloudFront for TLS.
+  on the ALB rather than API Gateway) and CloudFront for TLS. Point the ALB target
+  group's health check at `/api/v1/ready`, and keep ECS's container health check on
+  `/api/v1`, so a Redis blip takes tasks out of rotation instead of restarting them all.
 - **Web → the Next.js standalone image on ECS Fargate** behind the same ALB/CloudFront,
   or Amplify Hosting. `NEXT_PUBLIC_API_URL` is baked in at image build time, so it must
   be set to the public API origin in the build pipeline.

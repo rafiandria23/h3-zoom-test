@@ -112,7 +112,7 @@ yarn install
 Easiest is to borrow just those two services from the compose file:
 
 ```sh
-docker compose up -d postgresql redis
+docker compose up -d postgres redis
 ```
 
 (Or run native PostgreSQL 18 / Redis 7 and make sure the `DB_*` / `REDIS_*` values in
@@ -172,7 +172,7 @@ PORT=4000 HOSTNAME=127.0.0.1 node apps/web/.next/standalone/apps/web/server.js
 When you're done with the infra containers:
 
 ```sh
-docker compose stop postgresql redis
+docker compose stop postgres redis
 ```
 
 ---
@@ -187,16 +187,16 @@ docker compose stop postgresql redis
 
 The stack in [`docker-compose.yml`](docker-compose.yml) builds and runs everything.
 
-| Service      | Image / build                                | Role                                                                         |
-| ------------ | -------------------------------------------- | ---------------------------------------------------------------------------- |
-| `postgresql` | `postgres:18-alpine`                         | Database. Data in `./docker/volumes/postgresql`.                             |
-| `redis`      | `redis:7-alpine`                             | BullMQ backing store. Data in `./docker/volumes/redis`.                      |
-| `migrate`    | build `apps/api/Dockerfile` (target `build`) | One‑shot `prisma db push`, then exits. `api` waits for it to finish.         |
-| `api`        | build `apps/api/Dockerfile`                  | NestJS API + BullMQ worker. Uploads persisted to `./docker/volumes/uploads`. |
-| `web`        | build `apps/web/Dockerfile`                  | Next.js standalone server.                                                   |
+| Service    | Image / build                                | Role                                                                         |
+| ---------- | -------------------------------------------- | ---------------------------------------------------------------------------- |
+| `postgres` | `postgres:18-alpine`                         | Database. Data in `./docker/volumes/postgresql`.                             |
+| `redis`    | `redis:7-alpine`                             | BullMQ backing store. Data in `./docker/volumes/redis`.                      |
+| `migrate`  | build `apps/api/Dockerfile` (target `build`) | One‑shot `prisma db push`, then exits. `api` waits for it to finish.         |
+| `api`      | build `apps/api/Dockerfile`                  | NestJS API + BullMQ worker. Uploads persisted to `./docker/volumes/uploads`. |
+| `web`      | build `apps/web/Dockerfile`                  | Next.js standalone server.                                                   |
 
 Startup order is enforced with health checks and `depends_on`:
-`postgresql` + `redis` healthy → `migrate` completes → `api` healthy → `web`.
+`postgres` + `redis` healthy → `migrate` completes → `api` healthy → `web`.
 
 ### Bring the stack up
 
@@ -348,7 +348,7 @@ browser‑reachable (not `http://api:3000`). Set it in `.env` and
 `docker compose up -d --build web`.
 
 **`migrate` service fails.**
-It needs `postgresql` healthy first. Check `docker compose logs postgresql`, confirm
+It needs `postgres` healthy first. Check `docker compose logs postgres`, confirm
 the `DB_*` values, then `docker compose up --build migrate`.
 
 **Port already in use.**

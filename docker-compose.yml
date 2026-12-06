@@ -1,8 +1,8 @@
 name: h3-zoom-test
 
 services:
-  postgresql:
-    container_name: h3-zoom-test-postgresql
+  postgres:
+    container_name: h3-zoom-test-postgres
     restart: unless-stopped
     image: postgres:18-alpine
     ports:
@@ -56,7 +56,7 @@ services:
       target: build
     restart: 'no'
     depends_on:
-      postgresql:
+      postgres:
         condition: service_healthy
     command:
       - yarn
@@ -69,7 +69,7 @@ services:
       - --accept-data-loss
     environment:
       NODE_ENV: production
-      DB_HOST: postgresql
+      DB_HOST: postgres
       DB_PORT: 5432
       DB_USER: ${DB_USER:-rafiandria23}
       DB_PASSWORD: ${DB_PASSWORD:-rafiandria23}
@@ -82,7 +82,7 @@ services:
       context: .
       dockerfile: apps/api/Dockerfile
     depends_on:
-      postgresql:
+      postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -101,7 +101,7 @@ services:
       WEB_SCHEME: ${WEB_SCHEME:-http}
       WEB_HOST: ${WEB_HOST:-127.0.0.1}
       WEB_PORT: ${WEB_PORT:-4000}
-      DB_HOST: postgresql
+      DB_HOST: postgres
       DB_PORT: 5432
       DB_USER: ${DB_USER:-rafiandria23}
       DB_PASSWORD: ${DB_PASSWORD:-rafiandria23}

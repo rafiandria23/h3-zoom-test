@@ -108,7 +108,7 @@ Always use the full scoped project name in Nx commands.
 - **Jest, not vitest.** This overrides the global TS default. The workspace is wired to `@nx/jest` and SWC, so don't migrate.
 - Unit specs sit next to the source as `*.spec.ts` / `*.spec.tsx`. API specs use `@nestjs/testing` or construct the class directly with hand-rolled fakes (`{} as never` for unused deps). Web specs use jsdom and `@testing-library/react`.
 - Pull logic out of hard-to-test code into small exported pure functions and test those. Examples: `nextConnectionStatus`, `getNextPageParam`, `createItemEventsHub`, `resolveEnvFilePaths`.
-- e2e needs real infrastructure: `docker compose up -d --wait api web` (or `postgresql redis` plus local serve). Run web e2e before API e2e, because api-e2e's teardown kills port 3000.
+- e2e needs real infrastructure: `docker compose up -d --wait api web` (or `postgres redis` plus local serve). Run web e2e before API e2e, because api-e2e's teardown kills port 3000.
 
 ### Git
 
@@ -133,7 +133,7 @@ Always use the full scoped project name in Nx commands.
 corepack enable && yarn install
 
 # Infra for a direct run
-docker compose up -d postgresql redis
+docker compose up -d postgres redis
 
 # Prisma (any subcommand after `--`). `generate` is required on a fresh clone.
 yarn nx run @rafiandria23/h3-zoom-test-api:prisma -- generate

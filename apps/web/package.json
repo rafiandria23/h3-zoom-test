@@ -28,7 +28,7 @@
     }
   },
   "dependencies": {
-    "@hookform/resolvers": "^5.9.2",
+    "@hookform/resolvers": "^7.0.12",
     "@radix-ui/themes": "^3.3.0",
     "@rafiandria23/h3-zoom-test-api-client": "workspace:*",
     "@reduxjs/toolkit": "^2.16.0",

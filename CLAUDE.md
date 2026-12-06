@@ -38,9 +38,9 @@ Always use the full scoped project name in Nx commands.
 
 ## 4. Stack Details
 
-- Node.js 24 (Docker `node:24-alpine`; CI `lts/*`)
-- Yarn 4.18.0 via Corepack (`packageManager` field), `nodeLinker: node-modules`, no vendored binary
-- Nx 23.3.2 — `nx` and every `@nx/*` on one exact version, enforced by `yarn.config.cjs` (`yarn constraints`)
+- Node.js 26 (Docker `node:26-alpine`; CI `lts/*`). Node 25+ doesn't bundle Corepack, so it's installed pinned (`corepack@0.36.0`) via npm
+- Yarn 4.19.0 via Corepack (`packageManager` field), `nodeLinker: node-modules`, no vendored binary
+- Nx 24.1.1 — `nx` and every `@nx/*` on one exact version, enforced by `yarn.config.cjs` (`yarn constraints`)
 - TypeScript ~6.0, `strict: true` (`tsconfig.base.json`: `nodenext`, `noUnusedLocals`, `noImplicitReturns`, `noImplicitOverride`)
 - API: NestJS 11, `@nestjs/platform-fastify`, `@fastify/multipart`, `@nestjs/config`, `@nestjs/swagger`, `class-validator`/`class-transformer`, Prisma 7 (`prisma-client` generator + `@prisma/adapter-pg`), PostgreSQL 18, BullMQ + Redis 7, RxJS, lodash, webpack build
 - Web: Next.js ~16.1, React 19, Radix Themes, Redux Toolkit / RTK Query, react-hook-form + zod, react-virtuoso, Sass
@@ -52,12 +52,12 @@ Always use the full scoped project name in Nx commands.
 
 ### Workspace & tooling
 
-- Yarn only. Never `npm`, `npx`, or `pnpm`. The one sanctioned npm call is the Corepack install in `.github/actions/setup/action.yml`.
+- Yarn only. Never `npm`, `npx`, or `pnpm`. The only sanctioned npm call is the pinned Corepack install, in `.github/actions/setup/action.yml` and the `base` stage of both Dockerfiles. Keep the Corepack version identical in all three.
 - Run every task through an **existing** Nx target, whether plugin-inferred or declared in a project's `package.json` `nx.targets`. Check `yarn nx show project <name>` first. Don't call raw `tsc`/`webpack`/`next`/`jest`, and don't add a target that duplicates an inferred one. If a project lacks a target (e.g. `apps/web` has no `typecheck`), say so instead of inventing one.
 - Runtime dependencies belong to the owning project's `package.json`. Root `package.json` holds only workspace-wide dev tooling.
 - Nx upgrades go through `yarn nx migrate`, never a bare version bump. Renovate groups them and never automerges. Keep `@nx/*` in lockstep (`yarn constraints --fix`).
 - Keep the NestJS packages in lockstep, and the Prisma CLI and `@prisma/*` on the same version (Renovate groups both).
-- When bumping Yarn, update `packageManager` **and** `corepack prepare yarn@x.y.z` in both Dockerfiles.
+- When bumping Yarn, update only `packageManager`. Corepack resolves it everywhere (CI and both Dockerfiles). Yarn's `npmMinimalAgeGate` (1 day) quarantines releases younger than that, so pick versions at least a day old.
 - GitHub Actions `uses:` are pinned to **release tags** (`@v7.0.1`), never commit SHAs. `helpers:pinGitHubActionDigests` is deliberately ignored in Renovate.
 
 ### Environment
@@ -209,6 +209,7 @@ These mirror the owner's global standards, so agents that don't load them follow
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
 
 Rules:
+
 - When graphify-out/graph.json exists, run `graphify query "<question>"` before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read already located. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. When the answer is under a Markdown heading, `graphify section "<heading>"` prints that section's text, so the .md need not be opened. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
 - If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
 - Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.

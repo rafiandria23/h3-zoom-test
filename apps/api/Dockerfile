@@ -6,9 +6,13 @@
 # worker image is needed.
 
 # ---- base: pinned package manager, shared by the build stages --------------
-FROM node:24-alpine AS base
+FROM node:26-alpine AS base
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-RUN corepack enable && corepack prepare yarn@4.18.0 --activate
+# Node >= 25 no longer bundles Corepack: pin it exactly, as the CI setup action
+# does. Yarn itself is resolved from package.json#packageManager on first use
+# (nx prune copies that field into the pruned manifest for prod-deps).
+RUN npm install --global --no-audit --no-fund --no-update-notifier corepack@0.36.0 \
+ && corepack enable
 WORKDIR /app
 
 # ---- deps: workspace install, cached until a manifest or the lockfile moves -
@@ -40,7 +44,7 @@ RUN --mount=type=cache,target=/root/.yarn/berry/cache,sharing=locked \
     yarn install
 
 # ---- runtime: alpine + prod node_modules + the bundle, nothing else --------
-FROM node:24-alpine AS runtime
+FROM node:26-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules

@@ -46,14 +46,16 @@ docker/
 
 | Tool                | Version | Notes                                                                                            |
 | ------------------- | ------- | ------------------------------------------------------------------------------------------------ |
-| Node.js             | 24.x    | Matches the Docker images (`node:24-alpine`).                                                    |
-| Yarn                | 4.18.0  | Managed by Corepack: `corepack enable`. Do not use npm.                                          |
+| Node.js             | 26.x    | Matches the Docker images (`node:26-alpine`).                                                    |
+| Yarn                | 4.19.0  | Managed by Corepack: `corepack enable`. Do not use npm.                                          |
 | Docker + Compose v2 | recent  | Required for the compose stack; also the easiest way to get PostgreSQL + Redis for a direct run. |
 | PostgreSQL          | 18      | Only if you run the database natively instead of via Docker.                                     |
 | Redis               | 7       | Only if you run Redis natively instead of via Docker.                                            |
 
 This repo pins Yarn via `packageManager`. After `corepack enable`, the correct Yarn
-version is selected automatically inside the project.
+version is selected automatically inside the project. Node 25+ no longer bundles
+Corepack, so install it once first (`npm install --global corepack@0.36.0`, the
+only npm call this repo needs).
 
 ---
 

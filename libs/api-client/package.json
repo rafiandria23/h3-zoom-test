@@ -14,7 +14,7 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@reduxjs/toolkit": "^2.12.0"
+    "@reduxjs/toolkit": "^2.16.0"
   },
   "peerDependencies": {
     "react": ">=18",

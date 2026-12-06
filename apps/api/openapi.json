@@ -80,7 +80,12 @@
             "required": false,
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/ItemSortField"
+              "default": "created_at",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/ItemSortField"
+                }
+              ]
             }
           },
           {
@@ -88,7 +93,12 @@
             "required": false,
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/SortDirection"
+              "default": "asc",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/SortDirection"
+                }
+              ]
             }
           }
         ],

@@ -12,7 +12,7 @@ A small full-stack "submit an item, watch it get processed" app, built as a take
 
 | Path              | Nx project                              | What it is                                                  |
 | ----------------- | --------------------------------------- | ----------------------------------------------------------- |
-| `apps/api`        | `@rafiandria23/h3-zoom-test-api`        | NestJS 11 + Fastify API and BullMQ worker (port 3000)       |
+| `apps/api`        | `@rafiandria23/h3-zoom-test-api`        | NestJS 12 + Fastify API and BullMQ worker (port 3000)       |
 | `apps/web`        | `@rafiandria23/h3-zoom-test-web`        | Next.js 16 App Router UI (port 4000)                        |
 | `libs/api-client` | `@rafiandria23/h3-zoom-test-api-client` | RTK Query client, generated from the API's OpenAPI document |
 | `apps/api-e2e`    | `@rafiandria23/h3-zoom-test-api-e2e`    | Jest + axios e2e against a running API                      |
@@ -42,7 +42,7 @@ Always use the full scoped project name in Nx commands.
 - Yarn 4.19.0 via Corepack (`packageManager` field), `nodeLinker: node-modules`, no vendored binary
 - Nx 24.1.1 — `nx` and every `@nx/*` on one exact version, enforced by `yarn.config.cjs` (`yarn constraints`)
 - TypeScript ~6.0, `strict: true` (`tsconfig.base.json`: `nodenext`, `noUnusedLocals`, `noImplicitReturns`, `noImplicitOverride`)
-- API: NestJS 11, `@nestjs/platform-fastify`, `@fastify/multipart`, `@nestjs/config`, `@nestjs/swagger`, `class-validator`/`class-transformer`, Prisma 7 (`prisma-client` generator + `@prisma/adapter-pg`), PostgreSQL 18, BullMQ + Redis 7, RxJS, lodash, webpack build
+- API: NestJS 12 (ESM-only packages loaded from the CommonJS bundle via `require(esm)`; the API `test` target runs Jest with `NODE_OPTIONS=--experimental-vm-modules`), `@nestjs/platform-fastify`, `@fastify/multipart`, `@nestjs/config`, `@nestjs/swagger`, `class-validator`/`class-transformer`, Prisma 7 (`prisma-client` generator + `@prisma/adapter-pg`), PostgreSQL 18, BullMQ + Redis 7, RxJS, lodash, webpack build
 - Web: Next.js ~16.5, React 19, Radix Themes, Redux Toolkit / RTK Query, react-hook-form + zod, react-virtuoso, Sass
 - Tests: Jest 30 (`@nx/jest`, SWC), Testing Library, Playwright
 - Lint/format: ESLint 10 flat config (`@nx/eslint-plugin`, `--max-warnings 0`), Prettier 3 (`singleQuote`, `semi`, `trailingComma: all`)

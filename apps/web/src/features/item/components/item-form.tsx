@@ -222,12 +222,10 @@ export const ItemForm: FC = () => {
       // File items are streamed as `multipart/form-data` so upload progress can
       // be reported; every other content type goes through the JSON mutation.
       if (data.content_type === 'file') {
-        if (!data.file) {
-          return;
-        }
         try {
           await uploadFile({
-            file: data.file,
+            // The schema's superRefine rejects a file item without a File.
+            file: data.file as File,
             label: data.label.trim(),
             contentType: data.content_type,
           });

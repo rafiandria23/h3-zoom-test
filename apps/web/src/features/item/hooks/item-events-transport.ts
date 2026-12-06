@@ -6,12 +6,7 @@ import {
   type SseStatus,
 } from './item-events-protocol';
 
-export {
-  ITEM_EVENT_NAMES,
-  nextConnectionStatus,
-  RECONNECT_ATTEMPTS_BEFORE_STALE,
-  type SseStatus,
-} from './item-events-protocol';
+export type { SseStatus } from './item-events-protocol';
 
 // Raw SSE frame, forwarded verbatim from the stream (worker or direct) to the
 // hook, which does the parsing.
@@ -50,15 +45,10 @@ export function openItemEventsTransport(
   url: string,
   handlers: TransportHandlers,
 ): ItemEventsTransport {
-  let closed = false;
-  let switched = false;
   let active: ItemEventsTransport | null = null;
 
+  // The shared transport calls this at most once, and never after `close()`.
   const fallBackToDirect = () => {
-    if (closed || switched) {
-      return;
-    }
-    switched = true;
     active?.close();
     active = tryOpenDirect(url, handlers) ?? openInert(handlers);
   };
@@ -70,7 +60,6 @@ export function openItemEventsTransport(
 
   return {
     close: () => {
-      closed = true;
       active?.close();
       active = null;
     },

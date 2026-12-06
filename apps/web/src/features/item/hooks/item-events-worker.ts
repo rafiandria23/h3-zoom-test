@@ -1,8 +1,8 @@
 // Shared worker for the item events stream: one upstream `EventSource` kept
 // open for however many tab ports are connected, every frame and status change
 // fanned out to all of them. The hub logic is exported so it can be unit
-// tested with fakes; the `self.onconnect` shim at the bottom only runs inside
-// an actual SharedWorker.
+// tested with fakes; `installItemEventsWorker` at the bottom only wires it up
+// inside an actual SharedWorker.
 
 import {
   ITEM_EVENT_NAMES,
@@ -97,25 +97,33 @@ export function createItemEventsHub(
   };
 }
 
-// Wire the hub to the SharedWorker connect event — only in an actual worker
-// scope, never when this module is imported from a test or the main thread.
 // `SharedWorkerGlobalScope` isn't in the `dom` lib, so its shape is declared
 // minimally here rather than pulling in the conflicting `webworker` lib.
 interface SharedWorkerConnectEvent {
   readonly ports: ReadonlyArray<MessagePort>;
 }
 interface SharedWorkerScope {
-  onconnect: ((event: SharedWorkerConnectEvent) => void) | null;
+  onconnect?: (event: SharedWorkerConnectEvent) => void;
 }
 
-declare const self: (SharedWorkerScope & typeof globalThis) | undefined;
+/**
+ * Wires a hub to the SharedWorker connect event when `scope` is a
+ * SharedWorker global scope; does nothing (and returns `false`) anywhere
+ * else, such as the main thread or a test importing this module.
+ */
+export function installItemEventsWorker(
+  scope: object,
+  createEventSource: (url: string) => EventSourceLike = (url) =>
+    new EventSource(url, { withCredentials: true }),
+): boolean {
+  if (!('SharedWorkerGlobalScope' in scope)) {
+    return false;
+  }
 
-if (
-  typeof self !== 'undefined' &&
-  'SharedWorkerGlobalScope' in (self as object)
-) {
-  const hub = createItemEventsHub(
-    (url) => new EventSource(url, { withCredentials: true }),
-  );
-  self.onconnect = (event) => hub.connect(event.ports[0]);
+  const hub = createItemEventsHub(createEventSource);
+  (scope as SharedWorkerScope).onconnect = (event) =>
+    hub.connect(event.ports[0]);
+  return true;
 }
+
+installItemEventsWorker(globalThis);

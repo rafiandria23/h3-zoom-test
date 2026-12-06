@@ -1,4 +1,7 @@
-import { createItemEventsHub } from './item-events-worker';
+import {
+  createItemEventsHub,
+  installItemEventsWorker,
+} from './item-events-worker';
 import {
   openItemEventsTransport,
   SHARED_WORKER_PROBE_MS,
@@ -217,6 +220,58 @@ describe('createItemEventsHub', () => {
     portA.receive({ kind: 'unsubscribe' });
 
     expect(created[0].closed).toBe(false);
+  });
+});
+
+describe('installItemEventsWorker', () => {
+  type ConnectEvent = { ports: FakeMessagePort[] };
+
+  it('does nothing outside a SharedWorker scope', () => {
+    const scope: { onconnect?: unknown } = {};
+
+    expect(installItemEventsWorker(scope)).toBe(false);
+    expect(scope.onconnect).toBeUndefined();
+  });
+
+  it('serves connecting ports from one credentialed EventSource', () => {
+    setGlobals({ EventSource: FakeEventSource });
+    const scope: {
+      SharedWorkerGlobalScope: unknown;
+      onconnect?: (event: ConnectEvent) => void;
+    } = { SharedWorkerGlobalScope: class {} };
+
+    expect(installItemEventsWorker(scope)).toBe(true);
+
+    const port = new FakeMessagePort();
+    scope.onconnect?.({ ports: [port] });
+    port.receive({ kind: 'subscribe', url: '/events' });
+
+    expect(port.start).toHaveBeenCalled();
+    expect(FakeEventSource.instances).toHaveLength(1);
+    expect(FakeEventSource.instances[0].url).toBe('/events');
+    expect(FakeEventSource.instances[0].init).toEqual({
+      withCredentials: true,
+    });
+    expect(port.postMessage).toHaveBeenCalledWith({
+      kind: 'status',
+      status: 'connecting',
+    });
+  });
+
+  it('ignores messages it does not understand', () => {
+    setGlobals({ EventSource: FakeEventSource });
+    const scope: {
+      SharedWorkerGlobalScope: unknown;
+      onconnect?: (event: ConnectEvent) => void;
+    } = { SharedWorkerGlobalScope: class {} };
+    installItemEventsWorker(scope);
+
+    const port = new FakeMessagePort();
+    scope.onconnect?.({ ports: [port] });
+    port.receive({ kind: 'ping' });
+
+    expect(FakeEventSource.instances).toHaveLength(0);
+    expect(port.postMessage).not.toHaveBeenCalled();
   });
 });
 

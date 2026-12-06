@@ -17,4 +17,17 @@ module.exports = {
   },
   moduleFileExtensions: ['ts', 'js', 'html'],
   coverageDirectory: 'test-output/jest/coverage',
+  // Mirrors sonar-project.properties so Jest and SonarCloud share one denominator.
+  collectCoverageFrom: [
+    'src/**/*.ts',
+    '!src/**/*.spec.ts',
+    '!src/**/index.ts',
+    '!src/generated/**',
+    '!src/main.ts',
+    '!src/openapi.script.ts',
+  ],
+  // Floor at the current baseline (rounded down): raise it whenever coverage grows.
+  coverageThreshold: {
+    global: { statements: 70, branches: 46, functions: 55, lines: 71 },
+  },
 };

@@ -16,6 +16,17 @@ const config = {
     '^@/(.*)$': '<rootDir>/src/$1',
   },
   coverageDirectory: '../../coverage/apps/web',
+  // Mirrors sonar-project.properties so Jest and SonarCloud share one denominator.
+  collectCoverageFrom: [
+    'src/**/*.{ts,tsx}',
+    '!src/**/*.spec.{ts,tsx}',
+    '!src/**/index.ts',
+    '!src/**/*.d.ts',
+  ],
+  // Floor at the current baseline (rounded down): raise it whenever coverage grows.
+  coverageThreshold: {
+    global: { statements: 85, branches: 71, functions: 82, lines: 87 },
+  },
   testEnvironment: 'jsdom',
 };
 

@@ -8,8 +8,15 @@ import { AppService } from './app.service';
 export class AppController {
   constructor(private readonly appService: AppService) {}
 
+  /** Liveness: the process answers. Never touches Postgres or Redis. */
   @Get('/')
   getHealth() {
     return this.appService.getHealth();
+  }
+
+  /** Readiness: 503 until Postgres and Redis both answer. */
+  @Get('/ready')
+  getReadiness() {
+    return this.appService.getReadiness();
   }
 }

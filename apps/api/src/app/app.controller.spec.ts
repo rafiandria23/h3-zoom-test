@@ -17,8 +17,14 @@ describe('AppController', () => {
       providers: [
         AppService,
         CommonService,
-        { provide: DatabaseService, useValue: {} },
-        { provide: getQueueToken('items'), useValue: {} },
+        {
+          provide: DatabaseService,
+          useValue: { $queryRaw: jest.fn().mockResolvedValue([]) },
+        },
+        {
+          provide: getQueueToken('items'),
+          useValue: { getJobCounts: jest.fn().mockResolvedValue({}) },
+        },
       ],
     }).compile();
   });
@@ -30,6 +36,16 @@ describe('AppController', () => {
 
       expect(health.success).toBe(true);
       expect(health.timestamp).toBeInstanceOf(Date);
+    });
+  });
+
+  describe('getReadiness', () => {
+    it('returns the success envelope when dependencies answer', async () => {
+      const appController = app.get<AppController>(AppController);
+
+      await expect(appController.getReadiness()).resolves.toMatchObject({
+        success: true,
+      });
     });
   });
 });

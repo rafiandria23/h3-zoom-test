@@ -226,6 +226,64 @@ describe('useItemEvents', () => {
     expect(invalidatedAfter).toHaveLength(1);
   });
 
+  describe('refetch on going live', () => {
+    const invalidations = (spy: jest.SpyInstance) => {
+      const type = baseApi.util.invalidateTags(['items']).type;
+      return spy.mock.calls.filter(
+        ([action]) => (action as { type?: string })?.type === type,
+      ).length;
+    };
+
+    it('does not refetch before the stream is live', () => {
+      const dispatchSpy = jest.spyOn(store, 'dispatch');
+      renderHook(() => useItemEvents(), { wrapper });
+
+      jest.advanceTimersByTime(1000);
+
+      expect(invalidations(dispatchSpy)).toBe(0);
+    });
+
+    it('refetches the list once when the stream opens', () => {
+      const dispatchSpy = jest.spyOn(store, 'dispatch');
+      renderHook(() => useItemEvents(), { wrapper });
+
+      act(() => MockEventSource.instances[0].open());
+      jest.advanceTimersByTime(300);
+
+      expect(invalidations(dispatchSpy)).toBe(1);
+    });
+
+    it('folds the open and a burst of item_submitted into one refetch', () => {
+      const dispatchSpy = jest.spyOn(store, 'dispatch');
+      renderHook(() => useItemEvents(), { wrapper });
+      const source = MockEventSource.instances[0];
+
+      act(() => source.open());
+      source.emit(ITEM_EVENT.submitted, {
+        item_id: 'x',
+        payload: null,
+        created_at: '2026-01-01T00:00:00.000Z',
+      });
+      jest.advanceTimersByTime(300);
+
+      expect(invalidations(dispatchSpy)).toBe(1);
+    });
+
+    it('refetches again after the stream drops and comes back', () => {
+      const dispatchSpy = jest.spyOn(store, 'dispatch');
+      renderHook(() => useItemEvents(), { wrapper });
+      const source = MockEventSource.instances[0];
+
+      act(() => source.open());
+      jest.advanceTimersByTime(300);
+      act(() => source.fail());
+      act(() => source.open());
+      jest.advanceTimersByTime(300);
+
+      expect(invalidations(dispatchSpy)).toBe(2);
+    });
+  });
+
   it('closes the stream on unmount and drops a pending invalidation', () => {
     const dispatchSpy = jest.spyOn(store, 'dispatch');
     const { unmount } = renderHook(() => useItemEvents(), { wrapper });

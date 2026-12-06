@@ -1,6 +1,6 @@
 # Spec: start a fresh SSE connection at the live tail
 
-Status: proposed
+Status: implemented
 
 ## Problem
 

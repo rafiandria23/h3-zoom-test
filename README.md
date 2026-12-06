@@ -286,12 +286,12 @@ docker compose up --build migrate
 
 ### API surface
 
-| Method | Path                   | Description                                                                                                                                    |
-| ------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/v1`              | Health / timestamp.                                                                                                                            |
-| `POST` | `/api/v1/items`        | Submit an item (`application/json` or `multipart/form-data` for files). Persists it, emits `item_submitted`, enqueues it on the `items` queue. |
-| `GET`  | `/api/v1/items`        | Paginated list with processing status (`?page=&size=&sort_by=&sort_direction=`).                                                               |
-| `GET`  | `/api/v1/items/events` | SSE stream of `item_submitted` / `item_processed` events. Resumable via `Last-Event-ID`.                                                       |
+| Method | Path                   | Description                                                                                                                                       |
+| ------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1`              | Health / timestamp.                                                                                                                               |
+| `POST` | `/api/v1/items`        | Submit an item (`application/json` or `multipart/form-data` for files). Persists it, emits `item_submitted`, enqueues it on the `items` queue.    |
+| `GET`  | `/api/v1/items`        | Paginated list with processing status (`?page=&size=&sort_by=&sort_direction=`).                                                                  |
+| `GET`  | `/api/v1/items/events` | SSE stream of `item_submitted` / `item_processed` events. Starts at the live tail; resumes after `Last-Event-ID` (send `0` for the full history). |
 
 ---
 

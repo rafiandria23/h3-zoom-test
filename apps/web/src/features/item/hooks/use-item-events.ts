@@ -22,8 +22,8 @@ export type { SseStatus } from './item-events-transport';
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:3000';
 
 // `item_submitted` carries only an id, so it can't be applied locally and
-// forces a refetch instead. The stream replays its backlog on every
-// (re)connect, so collapse that burst into a single refetch.
+// forces a refetch instead. A resumed stream replays what it missed, so
+// collapse that burst into a single refetch.
 const INVALIDATE_DEBOUNCE_MS = 300;
 
 /**
@@ -34,6 +34,9 @@ const INVALIDATE_DEBOUNCE_MS = 300;
  *   `done`, plus its result) — no network round-trip.
  * - `item_submitted` (a new row the event can't fully describe) marks the
  *   list stale, debounced so a backlog replay triggers one refetch.
+ * - Becoming `live` marks the list stale too. A fresh stream starts at the live
+ *   tail (no history), so anything that changed between the list fetch and the
+ *   stream opening is picked up by that refetch.
  *
  * The underlying stream is shared across tabs by a `SharedWorker` where
  * available (see {@link openItemEventsTransport}). Returns the live connection
@@ -60,10 +63,17 @@ export function useItemEvents(): { status: SseStatus } {
       }, INVALIDATE_DEBOUNCE_MS);
     };
 
+    let lastStatus: SseStatus | undefined;
     const transport = openItemEventsTransport(
       `${API_URL}/api/v1/items/events`,
       {
-        onStatus: setStatus,
+        onStatus: (next) => {
+          if (next === 'live' && lastStatus !== 'live') {
+            scheduleInvalidate();
+          }
+          lastStatus = next;
+          setStatus(next);
+        },
         onFrame: (frame) => {
           const event = parseItemEvent(frame);
           if (!event) {

@@ -1,5 +1,5 @@
 import type { MessageEvent } from '@nestjs/common';
-import { Subject } from 'rxjs';
+import { Subject, type Subscription } from 'rxjs';
 
 import { SSE_HEARTBEAT_INTERVAL_MS } from '../common';
 
@@ -92,7 +92,17 @@ describe('ItemController', () => {
 });
 
 describe('ItemController.sseEvents', () => {
+  // Unsubscribed even when an assertion fails, so the heartbeat interval
+  // can't keep Jest alive.
+  const subs: Subscription[] = [];
+  const open = (controller: ItemController, lastEventId?: string) => {
+    const seen: MessageEvent[] = [];
+    subs.push(controller.sseEvents(lastEventId).subscribe((m) => seen.push(m)));
+    return seen;
+  };
+
   afterEach(() => {
+    subs.splice(0).forEach((sub) => sub.unsubscribe());
     jest.useRealTimers();
   });
 
@@ -130,6 +140,64 @@ describe('ItemController.sseEvents', () => {
     expect(seen.map((m) => m.id)).toEqual(['2', '3', '4']);
     expect(iterateEventsSince).toHaveBeenLastCalledWith(3n);
     sub.unsubscribe();
+  });
+
+  it('does not lose a tick that arrives while the backlog is still replaying', async () => {
+    const log = [row(1)];
+    const { controller, processed, iterateEventsSince } = buildController(log);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // First drain: yield the backlog, then stall until released.
+    iterateEventsSince.mockImplementationOnce(async function* () {
+      yield row(1);
+      await gate;
+    });
+
+    const seen = open(controller);
+    await flush();
+    // Item 2 is processed (and ticks) after the backlog query already ran.
+    log.push(row(2));
+    processed.next();
+    release();
+    await flush();
+
+    expect(seen.map((m) => m.id)).toEqual(['1', '2']);
+  });
+
+  it('runs one drain at a time, so a burst of ticks never resends events', async () => {
+    const log = [row(1)];
+    const { controller, processed, iterateEventsSince } = buildController(log);
+    let active = 0;
+    let maxActive = 0;
+    iterateEventsSince.mockImplementation(async function* (
+      cursor: bigint | null,
+    ) {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await flush();
+      yield* log.filter((r) => cursor === null || r.seq > cursor);
+      active -= 1;
+    });
+
+    const seen = open(controller);
+    for (let i = 0; i < 5; i++) {
+      await flush();
+    }
+    expect(seen.map((m) => m.id)).toEqual(['1']);
+
+    // A burst of ticks once the backlog is done, all for the same new row.
+    log.push(row(2));
+    processed.next();
+    processed.next();
+    processed.next();
+    for (let i = 0; i < 10; i++) {
+      await flush();
+    }
+
+    expect(maxActive).toBe(1);
+    expect(seen.map((m) => m.id)).toEqual(['1', '2']);
   });
 
   it('emits a ping heartbeat on an interval and stops everything on unsubscribe', async () => {

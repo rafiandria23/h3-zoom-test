@@ -17,7 +17,15 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { Observable, concat, from, interval, map, mergeMap, tap } from 'rxjs';
+import {
+  Observable,
+  concatMap,
+  from,
+  interval,
+  map,
+  startWith,
+  tap,
+} from 'rxjs';
 
 import {
   ApiSuccessResponse,
@@ -102,12 +110,14 @@ export class ItemController {
         map((row) => row.message),
       );
 
-    // Replay the backlog, then re-drain on every cross-instance "processed"
-    // notification. A tick that lands mid-drain is still covered by the next
-    // one, since every query is `seq > cursor`.
-    const stream = concat(
-      drain(),
-      this.itemService.processedEvents.pipe(mergeMap(() => drain())),
+    // Drain the backlog, then again on every cross-instance "processed" tick.
+    // The ticks are subscribed before the first drain starts, so a tick that
+    // lands during the backlog replay is queued, not lost. `concatMap` runs one
+    // drain at a time: two concurrent drains would read the same cursor and
+    // send the same events twice.
+    const stream = this.itemService.processedEvents.pipe(
+      startWith(undefined),
+      concatMap(() => drain()),
     );
 
     const heartbeat = interval(SSE_HEARTBEAT_INTERVAL_MS).pipe(

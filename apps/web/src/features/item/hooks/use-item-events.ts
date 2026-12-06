@@ -80,26 +80,31 @@ export function useItemEvents(): { status: SseStatus } {
             return;
           }
 
-          if (event.name === ITEM_EVENT.processed) {
-            dispatchRef.current(
-              itemListApi.util.updateQueryData('items', undefined, (draft) => {
-                for (const page of draft.pages) {
-                  const entry = page.data?.find(
-                    (row) => row.id === event.data.item_id,
-                  );
-                  if (entry) {
-                    entry.status = 'done';
-                    entry.result = event.data.payload;
-                    return;
-                  }
-                }
-              }),
-            );
+          if (event.name === ITEM_EVENT.submitted) {
+            scheduleInvalidate();
             return;
           }
 
-          // item_submitted
-          scheduleInvalidate();
+          // item_processed / item_failed settle a row the list already has.
+          dispatchRef.current(
+            itemListApi.util.updateQueryData('items', undefined, (draft) => {
+              for (const page of draft.pages) {
+                const entry = page.data?.find(
+                  (row) => row.id === event.data.item_id,
+                );
+                if (entry) {
+                  if (event.name === ITEM_EVENT.processed) {
+                    entry.status = 'done';
+                    entry.result = event.data.payload;
+                  } else {
+                    entry.status = 'failed';
+                    entry.result = null;
+                  }
+                  return;
+                }
+              }
+            }),
+          );
         },
       },
     );

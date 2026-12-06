@@ -8,6 +8,7 @@ describe('ItemStatusBadge', () => {
   it.each([
     ['done', 'Done', 'green'],
     ['pending', 'Pending', 'amber'],
+    ['failed', 'Failed', 'red'],
   ] as const)('renders %s as a %s badge in %s', (status, label, color) => {
     render(
       <Theme>

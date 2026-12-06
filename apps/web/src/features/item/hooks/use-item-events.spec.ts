@@ -177,6 +177,19 @@ describe('useItemEvents', () => {
     });
   });
 
+  it('applies an item_failed event straight to the cached row', () => {
+    seedList(store);
+    renderHook(() => useItemEvents(), { wrapper });
+
+    MockEventSource.instances[0].emit(ITEM_EVENT.failed, {
+      item_id: 'item-1',
+      payload: { reason: 'processing failed after 3 attempts' },
+      created_at: '2026-01-01T00:01:00.000Z',
+    });
+
+    expect(firstRow(store)).toMatchObject({ status: 'failed', result: null });
+  });
+
   it('leaves the cache untouched when the processed item is not present', () => {
     seedList(store);
     renderHook(() => useItemEvents(), { wrapper });

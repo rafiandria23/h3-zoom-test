@@ -1,7 +1,7 @@
 # Graph Report - h3-zoom-test  (2026-12-06)
 
 ## Corpus Check
-- 209 files · ~101,659 words
+- 209 files · ~101,793 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 26 file(s) not represented in the graph (top: (none) 11, .scss 4, .toml 3)
 
@@ -11,7 +11,7 @@
 - Token cost: 69,498 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `8ef2aaa8`
+- Built from commit: `5cfc01ee`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -218,24 +218,24 @@
 2. `compilerOptions` - 20 edges
 3. `@nestjs/common` - 20 edges
 4. `compilerOptions` - 19 edges
-5. `environment` - 18 edges
-6. `ItemForm()` - 18 edges
-7. `Common Issues` - 18 edges
+5. `ItemForm()` - 18 edges
+6. `Common Issues` - 18 edges
+7. `environment` - 18 edges
 8. `Common Issues` - 18 edges
 9. `Common Issues` - 18 edges
-10. `Project: H3 Zoom Test` - 15 edges
+10. `EnvironmentVariables` - 15 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Environment` --references--> `EnvironmentVariables`  [INFERRED]
   AGENTS.md → apps/api/src/modules/common/common.dto.ts
 - `Environment` --references--> `EnvironmentVariables`  [INFERRED]
   CLAUDE.md → apps/api/src/modules/common/common.dto.ts
-- `3. Architecture Decisions` --references--> `openItemEventsTransport()`  [INFERRED]
-  AGENTS.md → apps/web/src/features/item/hooks/item-events-transport.ts
+- `9. Definition of Done (project-specific additions)` --references--> `EnvironmentVariables`  [INFERRED]
+  AGENTS.md → apps/api/src/modules/common/common.dto.ts
+- `9. Definition of Done (project-specific additions)` --references--> `EnvironmentVariables`  [INFERRED]
+  CLAUDE.md → apps/api/src/modules/common/common.dto.ts
 - `API (`apps/api`)` --references--> `PaginationQueryDto`  [INFERRED]
   AGENTS.md → apps/api/src/modules/common/common.dto.ts
-- `Testing` --references--> `resolveEnvFilePaths()`  [INFERRED]
-  AGENTS.md → apps/api/src/modules/common/common.util.ts
 
 ## Import Cycles
 - None detected.
@@ -888,16 +888,16 @@ Nodes (5): createItemEventsHub(), broadcast(), ensureStream(), setStatus(), tear
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `openItemEventsTransport()` connect `openItemEventsTransport` to `item-events-transport.ts`, `Multipart File Upload Interceptor`, `Root Layout & Redux Store`, `item-events-transport.spec.ts`, `item-list.tsx`?**
-  _High betweenness centrality (0.041) - this node is a cross-community bridge._
+  _High betweenness centrality (0.040) - this node is a cross-community bridge._
 - **What connects `Debug`, `Error`, `Fatal` to the rest of the system?**
   _31 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Infra Plan & Deploy Docs` be split into smaller, more focused modules?**
   _Cohesion score 0.0653061224489796 - nodes in this community are weakly interconnected._
 - **Why does `prisma` connect `prisma` to `package.json`, `common.util.ts`?**
-  _High betweenness centrality (0.024) - this node is a cross-community bridge._
+  _High betweenness centrality (0.031) - this node is a cross-community bridge._
 - **Should `API Config & Constants` be split into smaller, more focused modules?**
   _Cohesion score 0.07692307692307693 - nodes in this community are weakly interconnected._
-- **Why does `3. Architecture Decisions` connect `Multipart File Upload Interceptor` to `openItemEventsTransport`, `Project: H3 Zoom Test`?**
-  _High betweenness centrality (0.023) - this node is a cross-community bridge._
+- **Why does `3. Architecture Decisions` connect `Multipart File Upload Interceptor` to `Project: H3 Zoom Test`, `openItemEventsTransport`?**
+  _High betweenness centrality (0.024) - this node is a cross-community bridge._
 - **Should `API Client Nx Targets` be split into smaller, more focused modules?**
   _Cohesion score 0.06386554621848739 - nodes in this community are weakly interconnected._

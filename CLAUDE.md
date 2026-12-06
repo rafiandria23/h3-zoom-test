@@ -43,9 +43,9 @@ Always use the full scoped project name in Nx commands.
 - Nx 24.1.1 — `nx` and every `@nx/*` on one exact version, enforced by `yarn.config.cjs` (`yarn constraints`)
 - TypeScript ~6.0, `strict: true` (`tsconfig.base.json`: `nodenext`, `noUnusedLocals`, `noImplicitReturns`, `noImplicitOverride`)
 - API: NestJS 11, `@nestjs/platform-fastify`, `@fastify/multipart`, `@nestjs/config`, `@nestjs/swagger`, `class-validator`/`class-transformer`, Prisma 7 (`prisma-client` generator + `@prisma/adapter-pg`), PostgreSQL 18, BullMQ + Redis 7, RxJS, lodash, webpack build
-- Web: Next.js ~16.1, React 19, Radix Themes, Redux Toolkit / RTK Query, react-hook-form + zod, react-virtuoso, Sass
+- Web: Next.js ~16.5, React 19, Radix Themes, Redux Toolkit / RTK Query, react-hook-form + zod, react-virtuoso, Sass
 - Tests: Jest 30 (`@nx/jest`, SWC), Testing Library, Playwright
-- Lint/format: ESLint 9 flat config (`@nx/eslint-plugin`, `--max-warnings 0`), Prettier 3 (`singleQuote`, `semi`, `trailingComma: all`)
+- Lint/format: ESLint 10 flat config (`@nx/eslint-plugin`, `--max-warnings 0`), Prettier 3 (`singleQuote`, `semi`, `trailingComma: all`)
 - CI: GitHub Actions (`.github/workflows/ci.yml`) + SonarCloud. Deps: Renovate (`renovate.json`)
 
 ## 5. Project-Specific Conventions

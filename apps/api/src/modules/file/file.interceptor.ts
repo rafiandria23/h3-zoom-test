@@ -1,12 +1,16 @@
+import { finished } from 'node:stream/promises';
+
 import {
+  BadRequestException,
   type CallHandler,
   createParamDecorator,
   type ExecutionContext,
   Injectable,
+  Logger,
   type NestInterceptor,
 } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
-import type { Observable } from 'rxjs';
+import { catchError, type Observable } from 'rxjs';
 
 import { FileService, type StoredFile } from './file.service';
 
@@ -24,9 +28,15 @@ export type MultipartRequest = FastifyRequest & { storedFile?: StoredFile };
  * Keeping the descriptor off `request.body` keeps it out of DTO validation: it
  * is server-derived, so a client must not be able to supply or influence it.
  * Non-multipart requests pass straight through untouched.
+ *
+ * The file is on disk before the request is validated, so it is deleted again
+ * if the request fails later (validation, the controller, the DB or queue).
+ * Only one file per item is accepted.
  */
 @Injectable()
 export class MultipartInterceptor implements NestInterceptor {
+  private readonly logger = new Logger(MultipartInterceptor.name);
+
   constructor(private readonly fileService: FileService) {}
 
   async intercept(
@@ -42,19 +52,57 @@ export class MultipartInterceptor implements NestInterceptor {
 
     const fields: Record<string, unknown> = {};
     let storedFile: StoredFile | undefined;
+    let extraFiles = 0;
 
-    for await (const part of request.parts()) {
-      if (part.type === 'file') {
-        storedFile = await this.fileService.store(part);
-      } else {
-        fields[part.fieldname] = part.value;
+    try {
+      for await (const part of request.parts()) {
+        if (part.type !== 'file') {
+          fields[part.fieldname] = part.value;
+        } else if (storedFile) {
+          // Read it to the end so the request completes, but don't keep it.
+          await finished(part.file.resume());
+          extraFiles += 1;
+        } else {
+          storedFile = await this.fileService.store(part);
+        }
       }
+    } catch (err) {
+      await this.discard(storedFile);
+      throw err;
+    }
+
+    if (extraFiles > 0) {
+      await this.discard(storedFile);
+      throw new BadRequestException('only one file can be uploaded per item');
     }
 
     request.body = fields;
     request.storedFile = storedFile;
 
-    return next.handle();
+    if (!storedFile) {
+      return next.handle();
+    }
+
+    const uploaded = storedFile;
+    return next.handle().pipe(
+      catchError(async (err: unknown) => {
+        await this.discard(uploaded);
+        throw err;
+      }),
+    );
+  }
+
+  private async discard(file?: StoredFile): Promise<void> {
+    if (!file) {
+      return;
+    }
+
+    try {
+      await this.fileService.remove(file.file_ref);
+    } catch (err) {
+      // Keep the original error; an orphaned file is the lesser problem.
+      this.logger.warn(`Could not delete upload ${file.file_ref}: ${err}`);
+    }
   }
 }
 

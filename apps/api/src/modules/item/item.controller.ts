@@ -70,8 +70,7 @@ export class ItemController {
     // whether a file came with the item can only be checked here.
     const isFileItem = body.content_type === ContentType.file;
     if (isFileItem !== (storedFile.file_ref !== undefined)) {
-      // TODO(refactor): a rejected non-file item's upload is already on disk;
-      // the interceptor would need to know content_type up front to skip it.
+      // The upload is deleted again by `MultipartInterceptor` on this error.
       throw new BadRequestException(
         isFileItem
           ? 'file is required for content_type "file"'

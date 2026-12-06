@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, rm } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
 import { Injectable } from '@nestjs/common';
@@ -41,14 +41,26 @@ export class FileService {
 
   public async store(part: UploadPart): Promise<StoredFile> {
     const filename = `${randomUUID()}-${part.filename}`;
-    const uploadDir = await this.ensureUploadDir();
+    const path = join(await this.ensureUploadDir(), filename);
 
-    await pipeline(part.file, createWriteStream(join(uploadDir, filename)));
+    try {
+      await pipeline(part.file, createWriteStream(path));
+    } catch (err) {
+      // Don't leave a truncated file behind when the stream fails midway.
+      await rm(path, { force: true });
+      throw err;
+    }
 
     return {
       file_ref: filename,
       mime_type: part.mimetype,
       size: part.file.bytesRead,
     };
+  }
+
+  /** Deletes a stored upload. A file that is already gone is not an error. */
+  public async remove(fileRef: string): Promise<void> {
+    // `basename` keeps the delete inside UPLOAD_DIR whatever the ref holds.
+    await rm(join(UPLOAD_DIR, basename(fileRef)), { force: true });
   }
 }

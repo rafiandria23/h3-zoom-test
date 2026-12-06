@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -56,5 +56,45 @@ describe('FileService', () => {
     await expect(
       readFile(join(cwd, 'uploads', b.file_ref), 'utf8'),
     ).resolves.toBe('b');
+  });
+
+  it('removes a stored upload, and ignores one that is already gone', async () => {
+    const { file_ref } = await service.store(part('gone.txt', 'bye'));
+
+    await service.remove(file_ref);
+    await expect(readFile(join(cwd, 'uploads', file_ref))).rejects.toThrow(
+      'ENOENT',
+    );
+    await expect(service.remove(file_ref)).resolves.toBeUndefined();
+  });
+
+  it('only ever deletes inside the upload dir', async () => {
+    const outside = join(cwd, 'keep.txt');
+    await writeFile(outside, 'keep');
+
+    await service.remove('../keep.txt');
+
+    await expect(readFile(outside, 'utf8')).resolves.toBe('keep');
+  });
+
+  it('deletes a partly written file when the upload stream fails', async () => {
+    const broken = new Readable({
+      read() {
+        this.push('partial');
+        this.destroy(new Error('client went away'));
+      },
+    });
+
+    await expect(
+      service.store({
+        filename: 'broken.bin',
+        mimetype: 'application/octet-stream',
+        file: Object.assign(broken, { bytesRead: 0 }),
+      }),
+    ).rejects.toThrow('client went away');
+    const left = (await readdir(join(cwd, 'uploads'))).filter((f) =>
+      f.endsWith('-broken.bin'),
+    );
+    expect(left).toEqual([]);
   });
 });

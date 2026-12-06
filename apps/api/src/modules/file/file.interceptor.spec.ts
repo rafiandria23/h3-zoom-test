@@ -1,4 +1,6 @@
-import { of } from 'rxjs';
+import { Readable } from 'node:stream';
+
+import { firstValueFrom, of, throwError } from 'rxjs';
 
 import { FileService, type StoredFile } from './file.service';
 import {
@@ -8,7 +10,12 @@ import {
 
 type Part =
   | { type: 'field'; fieldname: string; value: unknown }
-  | { type: 'file'; filename: string; mimetype: string };
+  | {
+      type: 'file';
+      filename: string;
+      mimetype: string;
+      file?: NodeJS.ReadableStream;
+    };
 
 function buildContext(request: Partial<MultipartRequest>) {
   const req = request as MultipartRequest;
@@ -33,9 +40,18 @@ const stored: StoredFile = {
 };
 
 function buildInterceptor(store = jest.fn().mockResolvedValue(stored)) {
-  const fileService = { store } as unknown as FileService;
-  return { interceptor: new MultipartInterceptor(fileService), store };
+  const remove = jest.fn().mockResolvedValue(undefined);
+  const fileService = { store, remove } as unknown as FileService;
+  return { interceptor: new MultipartInterceptor(fileService), store, remove };
 }
+
+const fileRequest = (extra: Part[] = []) =>
+  multipartRequest([
+    { type: 'field', fieldname: 'content_type', value: 'file' },
+    { type: 'field', fieldname: 'label', value: 'L' },
+    { type: 'file', filename: 'report.pdf', mimetype: 'application/pdf' },
+    ...extra,
+  ]);
 
 const next = { handle: () => of('handled') };
 
@@ -109,5 +125,76 @@ describe('MultipartInterceptor', () => {
       label: 'L',
       value: 'hi',
     });
+  });
+
+  it('deletes the upload when the request fails after it was stored', async () => {
+    const { interceptor, remove } = buildInterceptor();
+    const failing = {
+      handle: () => throwError(() => new Error('400 from pipe')),
+    };
+
+    const out = await interceptor.intercept(
+      buildContext(fileRequest()),
+      failing,
+    );
+
+    await expect(firstValueFrom(out)).rejects.toThrow('400 from pipe');
+    expect(remove).toHaveBeenCalledWith(stored.file_ref);
+  });
+
+  it('keeps the upload when the request succeeds', async () => {
+    const { interceptor, remove } = buildInterceptor();
+
+    const out = await interceptor.intercept(buildContext(fileRequest()), next);
+
+    await expect(firstValueFrom(out)).resolves.toBe('handled');
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it('keeps the original error when deleting the upload also fails', async () => {
+    const { interceptor, remove } = buildInterceptor();
+    remove.mockRejectedValueOnce(new Error('EACCES'));
+    const failing = { handle: () => throwError(() => new Error('db down')) };
+
+    const out = await interceptor.intercept(
+      buildContext(fileRequest()),
+      failing,
+    );
+
+    await expect(firstValueFrom(out)).rejects.toThrow('db down');
+  });
+
+  it('rejects a second file part and deletes the first', async () => {
+    const { interceptor, store, remove } = buildInterceptor();
+    const request = fileRequest([
+      {
+        type: 'file',
+        filename: 'extra.pdf',
+        mimetype: 'application/pdf',
+        file: Readable.from(['extra bytes']),
+      },
+    ]);
+
+    await expect(
+      interceptor.intercept(buildContext(request), next),
+    ).rejects.toThrow('only one file can be uploaded per item');
+    expect(store).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledWith(stored.file_ref);
+  });
+
+  it('deletes the stored file when reading a later part fails', async () => {
+    const { interceptor, remove } = buildInterceptor();
+    const request = {
+      headers: { 'content-type': 'multipart/form-data; boundary=x' },
+      parts: async function* () {
+        yield { type: 'file', filename: 'a.pdf', mimetype: 'application/pdf' };
+        throw new Error('connection reset');
+      },
+    } as unknown as Partial<MultipartRequest>;
+
+    await expect(
+      interceptor.intercept(buildContext(request), next),
+    ).rejects.toThrow('connection reset');
+    expect(remove).toHaveBeenCalledWith(stored.file_ref);
   });
 });

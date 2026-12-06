@@ -1,5 +1,11 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from '@testing-library/react';
 import { Theme } from '@radix-ui/themes';
 
 const submitTrigger = jest
@@ -424,5 +430,33 @@ describe('ItemForm', () => {
     await waitFor(() => expect(uploadFile).toHaveBeenCalled());
     await waitFor(() => expect(labelValue()).toBe(expectedLabel));
     expect(getDropzone()).toBeTruthy();
+  });
+
+  it('drops a picked file when switching away from File and back', async () => {
+    // Radix Select's typeahead joins keys typed within 1 s ("f" then "t"
+    // searches "ft"), so let that window lapse between selections.
+    jest.useFakeTimers();
+    const nextSelection = () => act(() => jest.advanceTimersByTime(1000));
+    try {
+      renderForm();
+      selectContentType('f');
+      await screen.findByText('Drag & drop a file here');
+      fireEvent.change(getFileInput(), {
+        target: { files: [new File(['x'], 'picked.txt')] },
+      });
+      await screen.findByText('picked.txt');
+
+      nextSelection();
+      selectContentType('t');
+      await screen.findByPlaceholderText('Some text');
+      nextSelection();
+      selectContentType('f');
+
+      expect(await screen.findByText('Drag & drop a file here')).toBeTruthy();
+      expect(screen.queryByText('picked.txt')).toBeNull();
+      expect(getFileInput().value).toBe('');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

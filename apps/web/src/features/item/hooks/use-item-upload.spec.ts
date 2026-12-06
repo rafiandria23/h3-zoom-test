@@ -166,6 +166,23 @@ describe('useItemUpload', () => {
     ).toBe(true);
   });
 
+  it('ignores progress events that carry no total size', () => {
+    const { result } = renderHook(() => useItemUpload(), { wrapper });
+    act(() => {
+      void result.current.upload({ file, label: 'Q3', contentType: 'file' });
+    });
+    act(() => MockXhr.instances[0].emitProgress(25, 100));
+
+    act(() => {
+      for (const fn of MockXhr.instances[0].upload.handlers.get('progress') ??
+        []) {
+        fn({ lengthComputable: false, loaded: 90, total: 0 });
+      }
+    });
+
+    expect(result.current.progress).toBe(25);
+  });
+
   it('rejects and reports an error on a non-2xx response', async () => {
     const { result } = renderHook(() => useItemUpload(), { wrapper });
 

@@ -28,6 +28,6 @@ module.exports = {
   ],
   // Floor at the current baseline (rounded down): raise it whenever coverage grows.
   coverageThreshold: {
-    global: { statements: 95, branches: 68, functions: 91, lines: 95 },
+    global: { statements: 97, branches: 71, functions: 94, lines: 98 },
   },
 };

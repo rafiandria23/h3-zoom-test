@@ -5,6 +5,7 @@ import { redisConfig, redisConnectionOptions } from './redis.config';
 const ENV_KEYS = [
   'API_HOST',
   'API_PORT',
+  'API_TRUST_PROXY',
   'WEB_SCHEME',
   'WEB_HOST',
   'WEB_PORT',
@@ -43,7 +44,20 @@ describe('apiConfig', () => {
       webHost: '127.0.0.1',
       webPort: 4000,
       webUrl: 'http://127.0.0.1:4000',
+      trustProxy: 0,
     });
+  });
+
+  it('reads the proxy hop count', () => {
+    process.env.API_TRUST_PROXY = '2';
+
+    expect(apiConfig().trustProxy).toBe(2);
+  });
+
+  it('rejects a negative proxy hop count', () => {
+    process.env.API_TRUST_PROXY = '-1';
+
+    expect(() => apiConfig()).toThrow(new TypeError('Invalid API_TRUST_PROXY'));
   });
 
   it('builds the CORS origin from the WEB_* variables', () => {
@@ -157,6 +171,7 @@ describe('redisConnectionOptions', () => {
 
 describe.each([
   ['API_PORT', () => apiConfig()],
+  ['API_TRUST_PROXY', () => apiConfig()],
   ['WEB_PORT', () => apiConfig()],
   ['DB_PORT', () => dbConfig()],
   ['REDIS_PORT', () => redisConfig()],

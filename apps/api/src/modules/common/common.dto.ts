@@ -185,6 +185,11 @@ export class EnvironmentVariables {
   API_PORT?: number;
 
   @IsOptional()
+  @IsInt()
+  @Min(0)
+  API_TRUST_PROXY?: number;
+
+  @IsOptional()
   @IsEnum(WebScheme)
   WEB_SCHEME?: WebScheme;
 

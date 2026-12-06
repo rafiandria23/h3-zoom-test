@@ -9,13 +9,23 @@ import { SwaggerModule } from '@nestjs/swagger';
 import multipart from '@fastify/multipart';
 
 import { AppModule } from './app/app.module';
+import { apiConfig } from './configs';
 import { NodeEnv } from './modules/common';
 import { buildOpenApiDocument } from './openapi';
+
+// Trust the nearest `hops` proxies' X-Forwarded-For entries; none for 0.
+const trustProxyHops = (hops: number) =>
+  hops > 0 ? (_address: string, hop: number) => hop < hops : false;
 
 async function bootstrap() {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
-    new FastifyAdapter({ logger: true }),
+    // The adapter exists before ConfigService, so read the factory directly;
+    // importing AppModule has already loaded the .env cascade.
+    new FastifyAdapter({
+      logger: true,
+      trustProxy: trustProxyHops(apiConfig().trustProxy),
+    }),
   );
 
   // `@fastify/multipart` falls back to Fastify's `bodyLimit` (1 MiB) for

@@ -25,6 +25,17 @@ export const apiConfig = registerAs('api', () => {
 
   const webUrl = `${webScheme}://${webHost}:${webPort}`;
 
+  // Proxy hops in front of the API (an ALB is 1, CloudFront + ALB is 2), so
+  // `request.ip` (the rate-limit key) is the client, not the last proxy. 0
+  // ignores X-Forwarded-For, which a client could otherwise spoof.
+  const trustProxy = Number.parseInt(
+    _.get(process, 'env.API_TRUST_PROXY', '0'),
+    RADIX,
+  );
+  if (Number.isNaN(trustProxy) || trustProxy < 0) {
+    throw new TypeError('Invalid API_TRUST_PROXY');
+  }
+
   return {
     host,
     port,
@@ -32,5 +43,6 @@ export const apiConfig = registerAs('api', () => {
     webHost,
     webPort,
     webUrl,
+    trustProxy,
   };
 });

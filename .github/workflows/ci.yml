@@ -114,6 +114,12 @@ jobs:
       # must exit 0 and `api`/`web` must be up before tests start.
       - name: Start stack
         run: docker compose up --detach --build --wait --wait-timeout 600 api web
+      # The rate limiter's Lua script against the stack's real Redis (skipped
+      # in the unit job, which has no Redis).
+      - name: Redis integration (rate-limit storage)
+        run: yarn nx test @rafiandria23/h3-zoom-test-api --excludeTaskDependencies -- rate-limit.service.integration
+        env:
+          REDIS_INTEGRATION: 'true'
       - name: Install Playwright Chromium
         run: yarn playwright install --with-deps chromium
       # The stack replaces `web:dev`/`api:serve`, so skip each target's

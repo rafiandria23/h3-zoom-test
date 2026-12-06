@@ -187,16 +187,17 @@ docker compose stop postgres redis
 
 The stack in [`docker-compose.yml`](docker-compose.yml) builds and runs everything.
 
-| Service    | Image / build                                | Role                                                                         |
-| ---------- | -------------------------------------------- | ---------------------------------------------------------------------------- |
-| `postgres` | `postgres:18-alpine`                         | Database. Data in `./docker/volumes/postgresql`.                             |
-| `redis`    | `redis:7-alpine`                             | BullMQ backing store. Data in `./docker/volumes/redis`.                      |
-| `migrate`  | build `apps/api/Dockerfile` (target `build`) | One‑shot `prisma db push`, then exits. `api` waits for it to finish.         |
-| `api`      | build `apps/api/Dockerfile`                  | NestJS API + BullMQ worker. Uploads persisted to `./docker/volumes/uploads`. |
-| `web`      | build `apps/web/Dockerfile`                  | Next.js standalone server.                                                   |
+| Service        | Image / build                                | Role                                                                                                 |
+| -------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `postgres`     | `postgres:18-alpine`                         | Database. Data in `./docker/volumes/postgresql`.                                                     |
+| `redis`        | `redis:7-alpine`                             | BullMQ backing store. Data in `./docker/volumes/redis`.                                              |
+| `migrate`      | build `apps/api/Dockerfile` (target `build`) | One‑shot `prisma db push`, then exits. `api` waits for it to finish.                                 |
+| `uploads-init` | `node:26-alpine`                             | One‑shot: makes `./docker/volumes/uploads` writable by the api's `node` user (uid 1000), then exits. |
+| `api`          | build `apps/api/Dockerfile`                  | NestJS API + BullMQ worker. Uploads persisted to `./docker/volumes/uploads`.                         |
+| `web`          | build `apps/web/Dockerfile`                  | Next.js standalone server.                                                                           |
 
 Startup order is enforced with health checks and `depends_on`:
-`postgres` + `redis` healthy → `migrate` completes → `api` healthy → `web`.
+`postgres` + `redis` healthy → `migrate` and `uploads-init` complete → `api` healthy → `web`.
 
 ### Bring the stack up
 

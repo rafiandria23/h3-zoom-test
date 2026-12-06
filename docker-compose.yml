@@ -75,6 +75,18 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-rafiandria23}
       DB_NAME: ${DB_NAME:-h3_zoom_test}
 
+  # On Linux the daemon creates a missing bind-mount source as root, hiding the
+  # image's node-owned /app/uploads, and the api (USER node, uid 1000) then gets
+  # EACCES on every upload. Hand the host dir to uid 1000 first, then exit.
+  uploads-init:
+    container_name: h3-zoom-test-uploads-init
+    image: node:26-alpine
+    restart: 'no'
+    user: root
+    command: ['chown', '1000:1000', '/app/uploads']
+    volumes:
+      - ./docker/volumes/uploads:/app/uploads
+
   api:
     container_name: h3-zoom-test-api
     restart: unless-stopped
@@ -87,6 +99,8 @@ services:
       redis:
         condition: service_healthy
       migrate:
+        condition: service_completed_successfully
+      uploads-init:
         condition: service_completed_successfully
     ports:
       - '${API_PORT:-3000}:${API_PORT:-3000}'

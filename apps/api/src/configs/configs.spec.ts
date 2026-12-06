@@ -1,6 +1,6 @@
 import { apiConfig } from './api.config';
 import { dbConfig } from './db.config';
-import { redisConfig } from './redis.config';
+import { redisConfig, redisConnectionOptions } from './redis.config';
 
 const ENV_KEYS = [
   'API_HOST',
@@ -114,6 +114,33 @@ describe('redisConfig', () => {
       host: 'redis',
       port: 56379,
       dbIndex: 3,
+    });
+  });
+});
+
+describe('redisConnectionOptions', () => {
+  const configOf = (redis: Record<string, unknown>) =>
+    ({
+      get: (key: string) => redis[key.replace('redis.', '')],
+      getOrThrow: (key: string) => redis[key.replace('redis.', '')],
+    }) as never;
+
+  it('authenticates with the configured user and password', () => {
+    expect(redisConnectionOptions(configOf(redisConfig()))).toEqual({
+      host: '127.0.0.1',
+      port: 6379,
+      db: 0,
+      username: 'rafiandria23',
+      password: 'rafiandria23',
+    });
+  });
+
+  it('sends no AUTH when the user and password are empty', () => {
+    Object.assign(process.env, { REDIS_USER: '', REDIS_PASSWORD: '' });
+
+    expect(redisConnectionOptions(configOf(redisConfig()))).toMatchObject({
+      username: undefined,
+      password: undefined,
     });
   });
 });

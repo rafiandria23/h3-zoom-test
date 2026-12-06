@@ -1,5 +1,6 @@
 import _ from 'lodash';
-import { registerAs } from '@nestjs/config';
+import { type ConfigService, registerAs } from '@nestjs/config';
+import type { RedisOptions } from 'bullmq';
 
 import { RADIX } from '../modules/common/common.constant';
 
@@ -28,3 +29,18 @@ export const redisConfig = registerAs('redis', () => {
     dbIndex,
   };
 });
+
+/**
+ * ioredis options for every BullMQ connection (queue, worker, QueueEvents), so
+ * they all authenticate the same way. An empty user or password sends no AUTH,
+ * for a local Redis without ACL users.
+ */
+export function redisConnectionOptions(config: ConfigService): RedisOptions {
+  return {
+    host: config.getOrThrow<string>('redis.host'),
+    port: config.getOrThrow<number>('redis.port'),
+    db: config.getOrThrow<number>('redis.dbIndex'),
+    username: config.get<string>('redis.user') || undefined,
+    password: config.get<string>('redis.password') || undefined,
+  };
+}

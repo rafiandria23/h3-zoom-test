@@ -260,15 +260,16 @@ describe('ItemService lifecycle', () => {
       close: jest.fn().mockResolvedValue(undefined),
     };
     MockQueueEvents.mockImplementation(() => queueEvents);
+    const values: Record<string, unknown> = {
+      'redis.host': '127.0.0.1',
+      'redis.port': 6379,
+      'redis.dbIndex': 2,
+      'redis.user': 'app',
+      'redis.password': 'secret',
+    };
     const config = {
-      getOrThrow: jest.fn(
-        (key: string) =>
-          ({
-            'redis.host': '127.0.0.1',
-            'redis.port': 6379,
-            'redis.dbIndex': 2,
-          })[key],
-      ),
+      get: jest.fn((key: string) => values[key]),
+      getOrThrow: jest.fn((key: string) => values[key]),
     };
     const service = new ItemService(
       {} as never, // db - unused here
@@ -284,13 +285,19 @@ describe('ItemService lifecycle', () => {
     MockQueueEvents.mockReset();
   });
 
-  it('connects QueueEvents to the configured Redis and waits until ready', async () => {
+  it('connects QueueEvents to the configured Redis, with credentials, and waits until ready', async () => {
     const { service, queueEvents } = buildService();
 
     await service.onModuleInit();
 
     expect(MockQueueEvents).toHaveBeenCalledWith('items', {
-      connection: { host: '127.0.0.1', port: 6379, db: 2 },
+      connection: {
+        host: '127.0.0.1',
+        port: 6379,
+        db: 2,
+        username: 'app',
+        password: 'secret',
+      },
     });
     expect(queueEvents.waitUntilReady).toHaveBeenCalled();
   });

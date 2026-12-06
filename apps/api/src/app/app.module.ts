@@ -4,7 +4,12 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { BullModule } from '@nestjs/bullmq';
 
 import { CommonModule, envFilePaths, validateEnv } from '../modules/common';
-import { apiConfig, dbConfig, redisConfig } from '../configs';
+import {
+  apiConfig,
+  dbConfig,
+  redisConfig,
+  redisConnectionOptions,
+} from '../configs';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { DatabaseModule } from '../modules/database/database.module';
@@ -25,11 +30,7 @@ import { ItemModule } from '../modules/item/item.module';
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
-        connection: {
-          host: config.get<string>('redis.host'),
-          port: config.get<number>('redis.port'),
-          db: config.get<number>('redis.dbIndex'),
-        },
+        connection: redisConnectionOptions(config),
       }),
     }),
 

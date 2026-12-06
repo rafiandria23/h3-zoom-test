@@ -15,6 +15,7 @@ import { Observable, Subject } from 'rxjs';
 import { CommonService, SSE_EVENT_REPLAY_PAGE_SIZE } from '../common';
 import { EventType } from '../../generated/prisma/enums';
 import type { Event, Item, Prisma } from '../../generated/prisma/client';
+import { redisConnectionOptions } from '../../configs';
 import { DatabaseService } from '../database/database.service';
 
 import { ITEM_PROCESS_JOB_OPTIONS } from './item.constant';
@@ -40,11 +41,7 @@ export class ItemService implements OnModuleInit, OnModuleDestroy {
 
   public async onModuleInit() {
     this.itemsQueueEvents = new QueueEvents('items', {
-      connection: {
-        host: this.config.getOrThrow<string>('redis.host'),
-        port: this.config.getOrThrow<number>('redis.port'),
-        db: this.config.getOrThrow<number>('redis.dbIndex'),
-      },
+      connection: redisConnectionOptions(this.config),
     });
 
     this.itemsQueueEvents.on('completed', () => this.processedTick.next());

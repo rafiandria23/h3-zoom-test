@@ -17,6 +17,7 @@ import type { StoredFile } from '../file/file.service';
 export enum ItemStatus {
   Pending = 'pending',
   Done = 'done',
+  Failed = 'failed',
 }
 
 // Columns `GET /items` allows sorting on.

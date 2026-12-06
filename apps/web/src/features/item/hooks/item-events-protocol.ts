@@ -14,6 +14,7 @@ export type SseStatus = 'connecting' | 'live' | 'reconnecting' | 'stale';
 export const ITEM_EVENT_NAMES: readonly ItemEventName[] = [
   'item_submitted',
   'item_processed',
+  'item_failed',
 ];
 
 // Consecutive failed connection attempts before the stream is treated as down

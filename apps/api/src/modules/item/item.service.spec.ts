@@ -16,7 +16,7 @@ import { EventType } from '../../generated/prisma/enums';
 import type { Event, Item } from '../../generated/prisma/client';
 import type { DatabaseService } from '../database/database.service';
 
-import { ITEM_PROCESS_JOB_OPTIONS } from './item.constant';
+import { ITEM_FAILURE_REASON, ITEM_PROCESS_JOB_OPTIONS } from './item.constant';
 import { ItemSortField, type ListItemsQueryDto } from './item.dto';
 import { ItemService } from './item.service';
 
@@ -215,13 +215,22 @@ describe('ItemService.listItems', () => {
         events: [{ type: EventType.item_processed, payload: { score: 42 } }],
       } as unknown as Partial<Item>),
       makeItem('b'),
+      makeItem('c', {
+        events: [{ type: EventType.item_failed, payload: { reason: 'x' } }],
+      } as unknown as Partial<Item>),
+      makeItem('d', {
+        events: [
+          { type: EventType.item_failed, payload: { reason: 'x' } },
+          { type: EventType.item_processed, payload: { score: 7 } },
+        ],
+      } as unknown as Partial<Item>),
     ]);
     const service = buildService(findMany);
 
-    const result = await service.listItems(query({ page: 2, size: 2 }));
+    const result = await service.listItems(query({ page: 2, size: 4 }));
 
     expect(result.metadata).toEqual({
-      pagination: { page: 2, size: 2, total: 2 },
+      pagination: { page: 2, size: 4, total: 4 },
       sort: { by: ItemSortField.CreatedAt, direction: SortDirection.Asc },
     });
     expect(result.data).toEqual([
@@ -231,6 +240,13 @@ describe('ItemService.listItems', () => {
         result: { score: 42 },
       }),
       expect.objectContaining({ id: 'b', status: 'pending', result: null }),
+      expect.objectContaining({ id: 'c', status: 'failed', result: null }),
+      // A result recorded after a failure wins.
+      expect.objectContaining({
+        id: 'd',
+        status: 'done',
+        result: { score: 7 },
+      }),
     ]);
   });
 
@@ -321,6 +337,17 @@ describe('ItemService lifecycle', () => {
     service.eventTicks.subscribe(tick);
 
     handlers['waiting']();
+
+    expect(tick).toHaveBeenCalledTimes(1);
+  });
+
+  it('also ticks when a job fails, so item_failed streams live', async () => {
+    const { service, handlers } = buildService();
+    await service.onModuleInit();
+    const tick = jest.fn();
+    service.eventTicks.subscribe(tick);
+
+    handlers['failed']();
 
     expect(tick).toHaveBeenCalledTimes(1);
   });
@@ -562,6 +589,48 @@ describe('ItemService.processItem', () => {
     const service = new ItemService(db, {} as never, {} as never, {} as never);
 
     await expect(service.processItem('missing')).rejects.toThrow('not found');
+    expect(db.event.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('ItemService.recordFailure', () => {
+  function buildDb(existing: unknown) {
+    return {
+      event: {
+        findFirst: jest.fn().mockResolvedValue(existing),
+        create: jest.fn().mockResolvedValue({}),
+      },
+    } as unknown as DatabaseService;
+  }
+
+  it('records an item_failed event with the generic reason', async () => {
+    const db = buildDb(null);
+    const service = new ItemService(db, {} as never, {} as never, {} as never);
+
+    await service.recordFailure('item-1');
+
+    expect(db.event.findFirst).toHaveBeenCalledWith({
+      where: {
+        item_id: 'item-1',
+        type: { in: [EventType.item_processed, EventType.item_failed] },
+      },
+    });
+    expect(db.event.create).toHaveBeenCalledWith({
+      data: {
+        item_id: 'item-1',
+        type: EventType.item_failed,
+        payload: { reason: ITEM_FAILURE_REASON },
+      },
+    });
+    expect(ITEM_FAILURE_REASON).toBe('processing failed after 3 attempts');
+  });
+
+  it('records nothing for an item that already has a result or failure', async () => {
+    const db = buildDb({ id: 'evt-1' });
+    const service = new ItemService(db, {} as never, {} as never, {} as never);
+
+    await service.recordFailure('item-1');
+
     expect(db.event.create).not.toHaveBeenCalled();
   });
 });

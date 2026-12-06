@@ -12,15 +12,24 @@ import type { ItemResultDto } from './generated';
 export const ITEM_EVENT = {
   submitted: 'item_submitted',
   processed: 'item_processed',
+  failed: 'item_failed',
 } as const;
 
 export type ItemEventName = (typeof ITEM_EVENT)[keyof typeof ITEM_EVENT];
 
+/** `item_failed` payload: a generic reason, never the underlying error. */
+export interface ItemFailurePayload {
+  reason: string;
+}
+
 /** `data` field carried by every non-heartbeat item event. */
 export interface ItemEventData {
   item_id: string;
-  /** The worker's result on `item_processed`; `null` on `item_submitted`. */
-  payload: ItemResultDto | null;
+  /**
+   * The worker's result on `item_processed`, the failure on `item_failed`,
+   * `null` on `item_submitted`.
+   */
+  payload: ItemResultDto | ItemFailurePayload | null;
   created_at: string;
 }
 
@@ -34,7 +43,13 @@ export interface ItemProcessedEvent {
   data: ItemEventData & { payload: ItemResultDto };
 }
 
-export type ItemEvent = ItemSubmittedEvent | ItemProcessedEvent;
+export interface ItemFailedEvent {
+  name: typeof ITEM_EVENT.failed;
+  data: ItemEventData & { payload: ItemFailurePayload };
+}
+
+export type ItemEvent =
+  ItemSubmittedEvent | ItemProcessedEvent | ItemFailedEvent;
 
 /** The subset of a DOM `MessageEvent` that {@link parseItemEvent} reads. */
 export interface RawItemMessage {
@@ -50,7 +65,7 @@ export interface RawItemMessage {
  */
 export function parseItemEvent(message: RawItemMessage): ItemEvent | null {
   const name = message.type;
-  if (name !== ITEM_EVENT.submitted && name !== ITEM_EVENT.processed) {
+  if (!(Object.values(ITEM_EVENT) as string[]).includes(name)) {
     return null;
   }
 
@@ -66,6 +81,10 @@ export function parseItemEvent(message: RawItemMessage): ItemEvent | null {
   }
 
   if (name === ITEM_EVENT.processed && !isItemResult(data.payload)) {
+    return null;
+  }
+
+  if (name === ITEM_EVENT.failed && !isItemFailure(data.payload)) {
     return null;
   }
 
@@ -89,5 +108,13 @@ function isItemResult(value: unknown): value is ItemResultDto {
     typeof value === 'object' &&
     value !== null &&
     typeof (value as Record<string, unknown>)['score'] === 'number'
+  );
+}
+
+function isItemFailure(value: unknown): value is ItemFailurePayload {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as Record<string, unknown>)['reason'] === 'string'
   );
 }

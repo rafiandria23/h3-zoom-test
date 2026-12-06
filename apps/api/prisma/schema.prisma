@@ -23,6 +23,7 @@ enum ContentType {
 enum EventType {
   item_submitted
   item_processed
+  item_failed
 }
 
 model Item {

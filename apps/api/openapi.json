@@ -284,7 +284,8 @@
         "type": "string",
         "enum": [
           "pending",
-          "done"
+          "done",
+          "failed"
         ]
       },
       "ItemResultDto": {

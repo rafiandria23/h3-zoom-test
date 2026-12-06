@@ -81,7 +81,7 @@ export type SubmitItemDto = {
   /** The file to upload (multipart/form-data submissions only). */
   file?: Blob;
 };
-export type ItemStatus = 'pending' | 'done';
+export type ItemStatus = 'pending' | 'done' | 'failed';
 export type ItemResultDto = {
   score: number;
 };

@@ -8,7 +8,11 @@ import { ItemService } from './item.service';
 // libs/api-client/src/lib/item-events.ts. If one of these fails, the client's
 // `ITEM_EVENT` / `parseItemEvent` are out of sync with what the API emits and
 // must be updated in the same change.
-const CLIENT_EVENT_NAMES = ['item_submitted', 'item_processed'] as const;
+const CLIENT_EVENT_NAMES = [
+  'item_submitted',
+  'item_processed',
+  'item_failed',
+] as const;
 const CLIENT_MESSAGE_DATA_KEYS = ['item_id', 'payload', 'created_at'] as const;
 
 describe('SSE item-events contract (apps/api <-> libs/api-client)', () => {

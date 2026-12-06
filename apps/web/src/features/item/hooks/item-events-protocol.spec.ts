@@ -25,6 +25,10 @@ describe('nextConnectionStatus', () => {
 
 describe('ITEM_EVENT_NAMES', () => {
   it('lists every event the stream delivers', () => {
-    expect(ITEM_EVENT_NAMES).toEqual(['item_submitted', 'item_processed']);
+    expect(ITEM_EVENT_NAMES).toEqual([
+      'item_submitted',
+      'item_processed',
+      'item_failed',
+    ]);
   });
 });

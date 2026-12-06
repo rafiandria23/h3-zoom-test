@@ -18,8 +18,12 @@ import type { Event, Item, Prisma } from '../../generated/prisma/client';
 import { redisConnectionOptions } from '../../configs';
 import { DatabaseService } from '../database/database.service';
 
-import { ITEM_PROCESS_JOB_OPTIONS } from './item.constant';
-import type { CreateItemInput, ListItemsQueryDto } from './item.dto';
+import { ITEM_FAILURE_REASON, ITEM_PROCESS_JOB_OPTIONS } from './item.constant';
+import {
+  type CreateItemInput,
+  ItemStatus,
+  type ListItemsQueryDto,
+} from './item.dto';
 
 @Injectable()
 export class ItemService implements OnModuleInit, OnModuleDestroy {
@@ -45,10 +49,12 @@ export class ItemService implements OnModuleInit, OnModuleDestroy {
       connection: redisConnectionOptions(this.config),
     });
 
-    // A queued job follows a committed `item_submitted` row; a completed one
-    // follows its `item_processed` row. Either way, streams should drain.
+    // A queued job follows a committed `item_submitted` row, a completed one
+    // its `item_processed` row, and a failed last attempt its `item_failed`
+    // row. Either way, streams should drain.
     this.itemsQueueEvents.on('waiting', () => this.eventTick.next());
     this.itemsQueueEvents.on('completed', () => this.eventTick.next());
+    this.itemsQueueEvents.on('failed', () => this.eventTick.next());
     this.itemsQueueEvents.on('error', (err) =>
       this.logger.error('items QueueEvents error', err),
     );
@@ -135,6 +141,9 @@ export class ItemService implements OnModuleInit, OnModuleDestroy {
       const processed = item.events.find(
         (e) => e.type === EventType.item_processed,
       );
+      // A recorded result wins over a recorded failure.
+      const failed =
+        !processed && item.events.some((e) => e.type === EventType.item_failed);
 
       return {
         id: item.id,
@@ -145,7 +154,11 @@ export class ItemService implements OnModuleInit, OnModuleDestroy {
         mime_type: item.mime_type,
         size: toNumberOrNull(item.size),
         created_at: item.created_at,
-        status: processed ? 'done' : 'pending',
+        status: processed
+          ? ItemStatus.Done
+          : failed
+            ? ItemStatus.Failed
+            : ItemStatus.Pending,
         result: processed?.payload ?? null,
       };
     });
@@ -191,6 +204,30 @@ export class ItemService implements OnModuleInit, OnModuleDestroy {
         return;
       }
     }
+  }
+
+  /**
+   * Records that processing gave up on an item, which then lists as `failed`.
+   * Idempotent: an item that already has a result or a failure is left alone.
+   */
+  public async recordFailure(itemId: string) {
+    const settled = await this.db.event.findFirst({
+      where: {
+        item_id: itemId,
+        type: { in: [EventType.item_processed, EventType.item_failed] },
+      },
+    });
+    if (settled) {
+      return;
+    }
+
+    await this.db.event.create({
+      data: {
+        item_id: itemId,
+        type: EventType.item_failed,
+        payload: { reason: ITEM_FAILURE_REASON },
+      },
+    });
   }
 
   private toMessage(event: Event): MessageEvent {

@@ -131,7 +131,7 @@ export class ItemController {
     // lands during the backlog replay is queued, not lost. `concatMap` runs one
     // drain at a time: two concurrent drains would read the same cursor and
     // send the same events twice.
-    const stream = this.itemService.processedEvents.pipe(
+    const stream = this.itemService.eventTicks.pipe(
       startWith(undefined),
       concatMap(() => drain()),
     );

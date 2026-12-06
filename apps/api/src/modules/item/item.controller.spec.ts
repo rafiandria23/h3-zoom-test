@@ -28,7 +28,7 @@ function buildController(log: Row[] = [], tail = 0n) {
     listItems: jest.fn().mockResolvedValue('listed'),
     iterateEventsSince,
     latestEventSeq,
-    processedEvents: processed.asObservable(),
+    eventTicks: processed.asObservable(),
   } as unknown as ItemService;
 
   return {

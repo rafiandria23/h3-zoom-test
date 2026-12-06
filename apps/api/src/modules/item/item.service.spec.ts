@@ -302,11 +302,11 @@ describe('ItemService lifecycle', () => {
     expect(queueEvents.waitUntilReady).toHaveBeenCalled();
   });
 
-  it('turns every "completed" job into a processedEvents tick', async () => {
+  it('turns every "completed" job into an eventTicks tick', async () => {
     const { service, handlers } = buildService();
     await service.onModuleInit();
     const tick = jest.fn();
-    service.processedEvents.subscribe(tick);
+    service.eventTicks.subscribe(tick);
 
     handlers['completed']();
     handlers['completed']();
@@ -318,7 +318,7 @@ describe('ItemService lifecycle', () => {
     const { service, handlers } = buildService();
     await service.onModuleInit();
     const tick = jest.fn();
-    service.processedEvents.subscribe(tick);
+    service.eventTicks.subscribe(tick);
 
     handlers['waiting']();
 
@@ -342,7 +342,7 @@ describe('ItemService lifecycle', () => {
     const { service, queueEvents } = buildService();
     await service.onModuleInit();
     const complete = jest.fn();
-    service.processedEvents.subscribe({ complete });
+    service.eventTicks.subscribe({ complete });
 
     await service.onModuleDestroy();
 

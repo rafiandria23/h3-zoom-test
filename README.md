@@ -296,8 +296,8 @@ docker compose up --build migrate
 | `GET`  | `/api/v1`              | Liveness: health / timestamp. Never touches Postgres or Redis.                                                                                                                                                                              |
 | `GET`  | `/api/v1/ready`        | Readiness: `503` until Postgres and Redis both answer (2 s budget).                                                                                                                                                                         |
 | `POST` | `/api/v1/items`        | Submit an item (`application/json` or `multipart/form-data` for files). Persists it, emits `item_submitted`, enqueues it on the `items` queue. Limited to 60 per minute per client IP across all instances (`429` + `Retry-After` past it). |
-| `GET`  | `/api/v1/items`        | Paginated list with processing status (`?page=&size=&sort_by=&sort_direction=`).                                                                                                                                                            |
-| `GET`  | `/api/v1/items/events` | SSE stream of `item_submitted` / `item_processed` events. Starts at the live tail; resumes after `Last-Event-ID` (send `0` for the full history).                                                                                           |
+| `GET`  | `/api/v1/items`        | Paginated list with processing status, `pending` / `done` / `failed` (all retries used) (`?page=&size=&sort_by=&sort_direction=`).                                                                                                          |
+| `GET`  | `/api/v1/items/events` | SSE stream of `item_submitted` / `item_processed` / `item_failed` events. Starts at the live tail; resumes after `Last-Event-ID` (send `0` for the full history).                                                                           |
 
 ---
 

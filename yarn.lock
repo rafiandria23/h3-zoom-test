@@ -7051,8 +7051,8 @@ __metadata:
     "@reduxjs/toolkit": "npm:^2.16.0"
     "@testing-library/dom": "npm:10.4.2"
     "@testing-library/react": "npm:16.3.3"
-    "@types/react": "npm:^19.3.3"
-    "@types/react-dom": "npm:^19.3.0"
+    "@types/react": "npm:19.3.3"
+    "@types/react-dom": "npm:19.3.0"
     jest-environment-jsdom: "npm:~30.5.2"
     next: "npm:~16.5.0"
     react: "npm:^19.3.1"
@@ -7958,7 +7958,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/react-dom@npm:^19.3.0":
+"@types/react-dom@npm:19.3.0":
   version: 19.3.0
   resolution: "@types/react-dom@npm:19.3.0"
   peerDependencies:
@@ -7976,7 +7976,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/react@npm:^19.3.3":
+"@types/react@npm:19.3.3":
   version: 19.3.3
   resolution: "@types/react@npm:19.3.3"
   dependencies:

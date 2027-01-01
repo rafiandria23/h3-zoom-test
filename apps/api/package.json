@@ -144,7 +144,7 @@
   },
   "devDependencies": {
     "@nestjs/testing": "^12.6.3",
-    "@types/lodash": "^4.17.28",
-    "@types/pg": "^8.23.1"
+    "@types/lodash": "4.17.28",
+    "@types/pg": "8.23.1"
   }
 }

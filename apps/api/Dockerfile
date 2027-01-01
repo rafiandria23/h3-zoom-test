@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
 # NestJS + Fastify API. Built from the workspace root:
 #   docker build -f apps/api/Dockerfile -t h3-zoom-test-api .
@@ -6,7 +6,7 @@
 # worker image is needed.
 
 # ---- base: pinned package manager, shared by the build stages --------------
-FROM node:26-alpine AS base
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS base
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 # Node >= 25 no longer bundles Corepack: pin it exactly, as the CI setup action
 # does. Yarn itself is resolved from package.json#packageManager on first use.
@@ -51,7 +51,7 @@ RUN --mount=type=cache,target=/root/.yarn/berry/cache,sharing=locked \
  && yarn install --immutable
 
 # ---- runtime: alpine + prod node_modules + the bundle, nothing else --------
-FROM node:26-alpine AS runtime
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules

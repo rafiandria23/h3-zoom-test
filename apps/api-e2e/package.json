@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "private": true,
   "devDependencies": {
-    "axios": "^1.22.0"
+    "axios": "1.22.0"
   },
   "nx": {
     "implicitDependencies": [

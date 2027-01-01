@@ -4,7 +4,7 @@ services:
   postgres:
     container_name: h3-zoom-test-postgres
     restart: unless-stopped
-    image: postgres:18-alpine
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     ports:
       - '${DB_PORT:-5432}:5432'
     environment:
@@ -26,7 +26,7 @@ services:
   redis:
     container_name: h3-zoom-test-redis
     restart: unless-stopped
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     # Loopback only: the host needs it for a direct API run, nothing else does.
     ports:
       - '127.0.0.1:${REDIS_PORT:-6379}:6379'
@@ -89,7 +89,7 @@ services:
   # EACCES on every upload. Hand the host dir to uid 1000 first, then exit.
   uploads-init:
     container_name: h3-zoom-test-uploads-init
-    image: node:26-alpine
+    image: node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
     restart: 'no'
     user: root
     command: ['chown', '1000:1000', '/app/uploads']

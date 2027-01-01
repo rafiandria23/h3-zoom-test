@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
 # Next.js web app. Built from the workspace root:
 #   docker build -f apps/web/Dockerfile \
@@ -8,7 +8,7 @@
 # browser-facing API origin — not an internal compose hostname.
 
 # ---- base: pinned package manager, shared by the build stages --------------
-FROM node:26-alpine AS base
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS base
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 # Node >= 25 no longer bundles Corepack: pin it exactly, as the CI setup action
 # does. Yarn itself is resolved from package.json#packageManager on first use
@@ -35,7 +35,7 @@ RUN --mount=type=cache,target=/app/.nx/cache,sharing=locked \
     yarn nx build @rafiandria23/h3-zoom-test-web
 
 # ---- runtime: the standalone server + its assets, nothing else -----------
-FROM node:26-alpine AS runtime
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runtime
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=4000 \
